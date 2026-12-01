@@ -98,6 +98,7 @@ function ThemeStack() {
         <Stack.Screen name="gym" options={{ title: 'Gym equipment' }} />
         <Stack.Screen name="client" options={{ title: 'Client' }} />
         <Stack.Screen name="board/[teamId]" options={{ headerShown: false }} />
+        <Stack.Screen name="today/[teamId]" options={{ title: "Today's workout" }} />
       </Stack>
       <DialogHost />
     </>

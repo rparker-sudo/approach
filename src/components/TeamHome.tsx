@@ -10,6 +10,10 @@ import ScreenHeader from './ScreenHeader';
 import CreateTeamFlow from './general/CreateTeamFlow';
 import { gateState, isGeneral } from '../lib/general';
 import { Body, Button, Card, colors, Field, H2, Icon, NetTape, Note, Pill, Row, Text } from './ui';
+import { useTeamProgramFor } from './EffortBoard';
+import { FLAGS } from '../lib/flags';
+import { todaySession } from '../lib/todayWorkout';
+import type { Team } from '../lib/backend';
 
 /** Monday 00:00 of this week. */
 export function weekStart(d = new Date()) {
@@ -106,6 +110,7 @@ export default function TeamHome() {
                       {gate === 'not_open' ? <Pill text="Not open yet" /> : gate === 'paused' ? <Pill text="Paused" bg={colors.day.game} /> : gate === 'terms' ? <Pill text="Trainer Terms changed" bg={colors.day.game} /> : null}
                       <Pill text={`${programs} ${programs === 1 ? 'program' : 'programs'} posted`} />
                     </Row>
+                    <TodayLine team={t} />
                   </Card>
                 </Pressable>
               );
@@ -138,6 +143,7 @@ export default function TeamHome() {
                     ) : null}
                   </Row>
                   {programName ? <Text style={{ fontSize: 13, color: colors.muted }}>{programName}</Text> : null}
+                  <TodayLine team={t} />
                 </Card>
               </Pressable>
             );
@@ -171,5 +177,36 @@ export default function TeamHome() {
         </>
       )}
     </ScrollView>
+  );
+}
+
+/**
+ * 2.4.3 (coachTools243): today's session on the team card, with "View workout" (the whole day's workout). The team
+ * program's session (group programs show on the workout screen).
+ */
+function TodayLine({ team }: { team: Team }) {
+  const programFor = useTeamProgramFor(team.id);
+  if (!FLAGS.coachTools243) return null;
+  const prog = programFor(null);
+  if (!prog) return null;
+  const { session, test, onBreak } = todaySession(prog, isGeneral(team));
+  const text = test ? 'Today: Testing day' : session ? `Today: ${session.name}` : onBreak ? 'Today: Break' : 'Today: Rest day';
+  return (
+    <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+      <Text style={{ fontSize: 14, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+        {text}
+      </Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`View today's workout for ${team.name}`}
+        onPress={(e) => {
+          e.stopPropagation?.();
+          router.push({ pathname: '/today/[teamId]', params: { teamId: team.id } });
+        }}
+        style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+      >
+        <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, textDecorationLine: 'underline' }}>View workout</Text>
+      </Pressable>
+    </Row>
   );
 }

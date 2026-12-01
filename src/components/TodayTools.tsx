@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { Team } from '../lib/backend';
@@ -40,7 +41,9 @@ export default function TodayTools({ team }: { team: Team }) {
     <View style={{ gap: 8 }}>
       <StationControls key={gen} team={team} />
       <Row style={{ gap: 8, flexWrap: 'wrap' }}>
-        {/* VIEW_WORKOUT */}
+        <View style={{ flex: 1, minWidth: 150 }}>
+          <Button kind="secondary" title="View workout" onPress={() => router.push({ pathname: '/today/[teamId]', params: { teamId: team.id } })} />
+        </View>
         <View style={{ flex: 1, minWidth: 150 }}>
           <Button
             kind="ghost"

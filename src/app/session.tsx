@@ -2,9 +2,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Body, Button, Card, colors, Field, H2, Label, Pill, Row, Screen, Stepper, Text, TextInput, Toggle, display, Icon } from '../components/ui';
-import WarmupCard from '../components/WarmupCard';
 import WarmupRow from '../components/WarmupEditor';
-import { CoachingNote, CooldownCard, prescriptionText, SessionSummary } from '../components/Coaching';
+import { CoachingNote, prescriptionText, SessionSummary } from '../components/Coaching';
 import { cooldownMinutes, cooldownTypeOf, isGeneratedLine, noteLines, rotationHeader, standardHeader } from '../lib/coaching';
 import { blockMinutes } from '../lib/rotation';
 import { FLAGS } from '../lib/flags';
@@ -23,9 +22,9 @@ import { today } from '../lib/calendar';
 import { showAlert } from '../lib/dialog';
 import { blockRests, blocksOf, groupRows, labelOf, straightRests, ungroup } from '../lib/groups';
 import { estimateSession, fitSession, targetFor, type FitCtx } from '../lib/fit';
-import { SESSION_TYPE_LABEL, sessionType, warmupMinutes, blockOf } from '../lib/warmup';
+import { blockOf } from '../lib/warmup';
 import StationsEditor from '../components/StationsEditor';
-import VersionLine, { DroppedLine, NotesLines } from '../components/VersionLine';
+import SessionView from '../components/SessionView';
 import type { Exercise, ExerciseCategory, ProgramExercise, Session, SlotRole } from '../lib/types';
 
 const CATS: ExerciseCategory[] = ['power', 'lower', 'upper', 'core', 'prehab'];
@@ -68,48 +67,7 @@ export default function SessionScreen() {
           {`${session.focus} · ${resolved.express ? 'Express · ' : ''}About ${resolved.estMinutes} min`}
           {differs ? <Text style={{ color: colors.muted }}>{` (planned for ${resolved.target.minutes})`}</Text> : null}
         </Text>
-        {resolved.warmup ? (
-          <WarmupCard
-            warmup={resolved.warmup}
-            minutes={Math.round(warmupMinutes(resolved.warmup, { phase: program.phase, home: resolved.home }))}
-            typeLabel={SESSION_TYPE_LABEL[sessionType({ ...session, exercises: resolved.exercises })]}
-            done={[]}
-            coachWord={general ? 'trainer' : 'coach'}
-          />
-        ) : null}
-        <SessionSummary lines={resolved.summary} />
-        {resolved.exercises.filter((e) => e.group !== 'CD').map((e, i) => {
-          const info = getExercise(e.exerciseId);
-          if (e.cardio) {
-            return (
-              <Card key={`${e.exerciseId}-${i}`} style={{ gap: 6 }}>
-                <Text style={[display(12), { color: colors.muted }]}>Cardio</Text>
-                <H2>{`${info.name} · ${e.cardio.minutes} min · ${INTENSITY_LABEL[e.cardio.intensity]}`}</H2>
-                <Text style={{ fontSize: 13, color: colors.muted }}>{TALK_TEST[e.cardio.intensity]}</Text>
-                {e.notes ? <Text style={{ fontSize: 13 }}>Trainer: {e.notes}</Text> : null}
-              </Card>
-            );
-          }
-          return (
-            <Card key={`${e.exerciseId}-${i}`} style={{ gap: 6 }}>
-              <Text style={[display(12), { color: colors.muted }]}>{CATEGORY_LABEL[info.category]}</Text>
-              <Pressable accessibilityRole="link" onPress={() => router.push(`/exercise/${info.id}`)} style={{ minHeight: 44, justifyContent: 'center' }}>
-                <H2>{info.name}</H2>
-              </Pressable>
-              <VersionLine exerciseId={e.exerciseId} teamExerciseId={e.teamExerciseId} teamId={program.teamId} />
-              <Text style={{ fontSize: 16, fontWeight: '600' }}>
-                {e.sets} × {e.reps} <Text style={{ fontSize: 13, color: colors.muted }}>· {e.effort} · Rest {formatRest(e.restSecResolved)}</Text>
-              </Text>
-              {e.notes ? <CoachingNote notes={e.notes} variant="athlete" prefix={FLAGS.plannerV3 && resolved.summary ? null : general ? 'Trainer' : 'Coach'} /> : null}
-              <Body muted style={{ fontSize: 13 }}>{info.cue}</Body>
-            </Card>
-          );
-        })}
-        {resolved.exercises.some((e) => e.group === 'CD') ? (
-          <CooldownCard rows={resolved.exercises.filter((e) => e.group === 'CD')} minutes={cooldownMinutes(resolved.exercises.filter((e) => e.group === 'CD'))} together={session.format === 'rack_rotation' || session.format === 'stations'} coachSet={resolved.source === 'coach'} done={false} />
-        ) : null}
-        <DroppedLine count={resolved.dropped} />
-        <NotesLines notes={resolved.notes} />
+        <SessionView program={program} session={session} resolved={resolved} viewer="athlete" />
       </Screen>
     );
   }

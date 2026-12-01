@@ -1,6 +1,8 @@
 // 2.4.3 logic checks (coachTools243): board fit, rack moves and undo.
 import { fitRackGrid, fitRings, fitStations, ringChrome, RING_GAP, RING_PAD } from '../../src/lib/boardFit';
 import { FLAGS } from '../../src/lib/flags';
+import { readFileSync } from 'node:fs';
+const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 import { dropTarget, moveAthlete, swapAthletes } from '../../src/lib/rackMoves';
 import { emptyHere, presentIds, syncRacks, toggleHere } from '../../src/lib/whosHere';
 import { rotationRun, rotationState } from '../../src/lib/rotationRun';
@@ -79,5 +81,29 @@ const sess = { id: 's1', name: 'Day 1', focus: '', exercises: [], format: 'rack_
 const rr = rotationRun('t', '2026-12-01', sess, (sess as { rotation: never[] }).rotation[0], 0);
 const rs0 = rotationState(rr, sess, 1000);
 ok(!!rs0 && rs0.block.group === 'A' && rs0.round === 0 && rr.rounds === 4 && rr.stationSec === 90, 'rack clock: block A, 2 positions × 2 rounds = 4 rotations of 90 s');
+
+// Copy: claim-word search (incl. "durability") on every 2.4.3 file's strings. "Check in" is the founder override and is
+// listed for Legal rather than blocked here.
+{
+  const files = ['src/components/TodayTools.tsx', 'src/components/RackBoard.tsx', 'src/components/SessionView.tsx', 'src/app/today/[teamId].tsx', 'src/app/start/[teamId].tsx', 'src/app/racks.tsx', 'src/components/RotationAthlete.tsx', 'src/components/StationControls.tsx', 'src/app/board/[teamId].tsx', 'src/components/TeamHome.tsx', 'src/lib/whosHere.ts'];
+  const code = files.map(read).join('\n').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).join('\n');
+  const strings = [...code.matchAll(/'([^'\n]{12,})'|"([^"\n]{12,})"|`([^`\n]{12,})`/g)].map((m) => m[1] ?? m[2] ?? m[3]).filter((x) => !/^[a-z-./]+$/.test(x) && !/import|from /.test(x));
+  const claim = /durabilit|injur|prevent|rehab|treat|cure|guarantee|bulletproof|heal|therap|recover fully|pain[- ]free|reduces soreness|helps you recover|ends fresh|max test|1RM|max out/i;
+  const hits = strings.filter((x) => claim.test(x));
+  ok(!hits.length, `copy: claim-word search (incl. "durability") on 2.4.3 strings (${strings.length} strings)${hits.length ? ' · ' + hits.join(' | ') : ''}`);
+}
+// G-4: nothing new on boards.
+{
+  const board = read('src/app/board/[teamId].tsx');
+  ok(!/SessionSummary|CoachingNote|WarmupCard|CooldownCard|SessionView/.test(board), 'G-4: the board imports no SessionSummary, CoachingNote, WarmupCard, CooldownCard or SessionView');
+  ok(!/readiness|listReadiness|checked in/i.test(board.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n').replace(/Scan to check in/g, '')), 'board: no check-in data (only the "Scan to check in" code)');
+}
+// Data: the only new server pieces are migration 015 (a policy) and 016 (rack_clocks, no user id).
+{
+  const m16 = read('supabase/migrations/016_rack_clocks.sql');
+  const cols = (m16.match(/create table if not exists public\.rack_clocks \(([\s\S]*?)\n\);/) ?? ['', ''])[1];
+  ok(!/user_id|name|level|weight|load|rpe|readiness|pain/i.test(cols.replace(/rack_order|session_id/g, '')), 'migration 016: rack_clocks holds no user id, name, level, load, RPE or check-in');
+  ok(!/create table/i.test(read('supabase/migrations/015_coach_clears_live_progress.sql')), 'migration 015: a policy only, no table');
+}
 
 if (f) process.exitCode = 1;

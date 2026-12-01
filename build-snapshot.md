@@ -299,6 +299,12 @@ $0 now. Future: Apple Developer Program $99/year; Supabase Pro about $25/month i
 
 ## 8. Known gaps, judgment calls and checks
 
+**2.4.4 (board fit and drag polish; founder requests of December 1, 2026; report `reports/v2.4.4-acceptance.md`):** branch `v2.4.4` from `bdcb02d`: `99a66cf` (changes), `54a22d2` (version, changelog, report). **Approved by Ryan on December 1, 2026.** Ryan pushes `main` and tag `v2.4.4`.
+- **What was deployed:** the live view by rack never pages (tiles shrink, compact one-line tiles below 160 × 120 px; unracked athletes show only once started); rack rings on the board all day on rack rotation days (coach's clock, else each rack's own clock, else waiting); a floating dragged name pinned under the pointer on the rack screens.
+- **Data:** no migration and no new server field. The board reads `rack_clocks` (016; coach select policy).
+- **Flags:** unchanged (`coachTools243` on).
+- **Checks:** `tsc` (also fixes the 2.4.3 `v243-check` typing error), lint, `build:web`, `run-all.sh` pass; website checks via the Python 3.9 wrapper. SQL suites, 016 RLS tests and the earlier browser suites still not run.
+
 **2.4.3 (coach tools; founder requests of December 1, 2026, no planning spec; report `reports/v2.4.3-acceptance.md`):** branch `v2.4.3` from `57b45e6`. Commits: Part 1 `7956856`, Part 2 `a136440`, Part 3 `940290d`, Part 4 `087b738`, Part 5 and founder requests `cb90097`, fixes `1946121`, checks `b914e6a`, report `2a24eaa`, test edits `04203ff`. **Approved by Ryan on December 1, 2026, with the SQL suites (fresh and upgrade), the RLS tests for migration 016 and the earlier browser suites not run** (no Postgres or Playwright on this Mac); manual demo-build browser checks passed. Ryan runs migrations 015 and 016 in the Supabase SQL Editor, then pushes `main` and tag `v2.4.3`.
 - **What was deployed:** the board fits every rack on screen; Reset workout; today's whole workout from coach home; drag-and-drop racks with Undo; Start workout (Who's here from today's check-ins, build racks, late arrivals, start); "Start block X now"; a per-rack shared clock on phones that the coach's clock supersedes; the board's clock line and pre-workout "Scan to check in" code.
 - **Flags:** `coachTools243` **new, on** (false restores 2.4.2 behaviour). Others unchanged (on).

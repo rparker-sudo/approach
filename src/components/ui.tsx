@@ -144,6 +144,8 @@ const WEB_ICON: Partial<Record<string, AndroidSymbol>> = {
   'square.and.arrow.up': 'ios_share',
   'square.and.arrow.down': 'download',
   'arrow.triangle.2.circlepath': 'autorenew',
+  pencil: 'edit',
+  'arrow.uturn.backward': 'undo',
 };
 
 export function Icon({ name, size = 22, color }: { name: SFSymbol; size?: number; color?: string }) {

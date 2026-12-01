@@ -1,6 +1,7 @@
 // 2.4.3 logic checks (coachTools243): board fit, rack moves and undo.
 import { fitRackGrid, fitRings, fitStations, ringChrome, RING_GAP, RING_PAD } from '../../src/lib/boardFit';
 import { FLAGS } from '../../src/lib/flags';
+import { dropTarget, moveAthlete, swapAthletes } from '../../src/lib/rackMoves';
 let f = 0; const ok = (c: boolean, m: string) => { console.log(c ? 'pass' : 'FAIL', m); if (!c) f++; };
 
 ok(FLAGS.coachTools243 === true, 'flag coachTools243 is on');
@@ -37,5 +38,22 @@ const g9 = fitRackGrid([3, 3, 3, 3, 3, 3, 3, 3, 2], 1872, 820);
 ok(!!g6 && !!g9, 'live by rack: 6 and 9 racks fit without paging at 1920×1080');
 if (g6) ok(Math.ceil(6 / g6.cols) * g6.cellH + (Math.ceil(6 / g6.cols) - 1) * 20 <= 820, 'live by rack: cells fit the height');
 ok(fitRackGrid(Array(30).fill(4), 900, 400) === null, 'live by rack: a room too big for the smallest tile pages (null)');
+
+// Rack moves (drag-and-drop).
+const R = [{ name: 'Rack 1', userIds: ['a', 'b'] }, { name: 'Rack 2', userIds: ['c'] }];
+const m1 = moveAthlete(R, 'a', 1);
+ok(JSON.stringify(m1.map((r) => r.userIds)) === '[["b"],["c","a"]]' && R[0].userIds.length === 2, 'move: a to Rack 2 (appended; input untouched)');
+ok(JSON.stringify(moveAthlete(R, 'c', null).map((r) => r.userIds)) === '[["a","b"],[]]', 'move: c to Unassigned');
+ok(moveAthlete(R, 'a', 0) === R && moveAthlete(R, 'z', null) === R, 'move: same rack / unassigned to unassigned is a no-op');
+ok(JSON.stringify(swapAthletes(R, 'a', 'c').map((r) => r.userIds)) === '[["c","b"],["a"]]', 'swap: a and c trade places');
+ok(JSON.stringify(swapAthletes(R, 'z', 'b').map((r) => r.userIds)) === '[["a","z"],["c"]]', 'swap: an unassigned athlete takes the other\'s spot');
+const all = (x: typeof R) => x.flatMap((r) => r.userIds).sort().join();
+ok(all(swapAthletes(R, 'a', 'c')) === 'a,b,c' && all(moveAthlete(R, 'b', 1)) === 'a,b,c', 'moves keep each athlete exactly once');
+const cols = [{ index: null, rect: { x: 0, y: 0, w: 100, h: 300 } }, { index: 0, rect: { x: 110, y: 0, w: 100, h: 300 } }];
+const chips = [{ userId: 'a', rect: { x: 115, y: 40, w: 90, h: 44 } }];
+const d1 = dropTarget({ x: 150, y: 60 }, cols, chips, 'c');
+const d2 = dropTarget({ x: 150, y: 200 }, cols, chips, 'c');
+const d3 = dropTarget({ x: 150, y: 60 }, cols, chips, 'a');
+ok(d1?.kind === 'swap' && d2?.kind === 'move' && d2.index === 0 && d3?.kind === 'move' && dropTarget({ x: 500, y: 5 }, cols, chips, 'c') === null, 'drop: on a chip swaps, on a column moves, on itself moves, outside does nothing');
 
 if (f) process.exitCode = 1;

@@ -1,0 +1,332 @@
+import * as Haptics from 'expo-haptics';
+import { useEffect, useState } from 'react';
+import { Animated, PanResponder, Platform, Pressable, View, type GestureResponderHandlers } from 'react-native';
+import { LEVEL_NAME } from '../lib/athlete';
+import type { Member } from '../lib/backend';
+import { dropTarget, moveAthlete, swapAthletes, type RackDraft, type Rect } from '../lib/rackMoves';
+import { colors, Field, Icon, Text } from './ui';
+
+/** Mutable holder for gesture/layout bookkeeping that is never read to render (event handlers only). */
+class Bag<T extends object> {
+  constructor(public v: T) {}
+  patch(p: Partial<T>) {
+    Object.assign(this.v, p);
+  }
+}
+
+type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void };
+
+const tick = () => {
+  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+};
+
+/**
+ * 2.4.3 (coachTools243): racks as side-by-side columns (Unassigned first). Drag an athlete onto a rack to move them, or
+ * onto another athlete to swap the two. Tap fallback: tap an athlete, then "Move here" on a rack (or tap another
+ * athlete to swap); screen readers get a "Move to …" action per rack. Levels and positions show only here, to the coach.
+ * `onChange` gets the new draft; the screen decides whether it saves right away.
+ */
+export default function RackBoard({
+  racks,
+  roster,
+  general,
+  onChange,
+  onRename,
+}: {
+  racks: RackDraft[];
+  roster: Member[];
+  general: boolean;
+  onChange: (next: RackDraft[], label: string) => void;
+  onRename: (index: number, name: string) => void;
+}) {
+  const [moving, setMoving] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null); // 'col:<i>' | 'col:u' | 'chip:<id>'
+  const [editing, setEditing] = useState<number | null>(null);
+  // Layout bookkeeping for hit-testing drops (mutable; never read to render).
+  const [bag] = useState(
+    () =>
+      new Bag({
+        cols: new Map<string, Measurable | null>(),
+        chips: new Map<string, Measurable | null>(),
+        rects: { cols: [] as { index: number | null; rect: Rect }[], chips: [] as { userId: string; rect: Rect }[] },
+      }),
+  );
+  const geo = bag.v;
+
+  const word = general ? 'client' : 'athlete';
+  const member = (u: string) => roster.find((m) => m.userId === u);
+  const nameOf = (u: string) => member(u)?.name ?? (general ? 'Client' : 'Athlete');
+  const placed = new Set(racks.flatMap((r) => r.userIds));
+  const unassigned = roster.filter((m) => !placed.has(m.userId)).map((m) => m.userId);
+  const rackName = (i: number | null) => (i == null ? 'Unassigned' : racks[i]?.name || `Rack ${i + 1}`);
+
+  const measureAll = () => {
+    const cols: typeof geo.rects.cols = [];
+    const chips: typeof geo.rects.chips = [];
+    geo.cols.forEach((v, k) => v?.measureInWindow((x, y, w, h) => cols.push({ index: k === 'u' ? null : Number(k), rect: { x, y, w, h } })));
+    geo.chips.forEach((v, k) => v?.measureInWindow((x, y, w, h) => chips.push({ userId: k, rect: { x, y, w, h } })));
+    bag.patch({ rects: { cols, chips } });
+  };
+
+  const commit = (userId: string, t: ReturnType<typeof dropTarget>) => {
+    if (!t) return;
+    if (t.kind === 'swap') {
+      const next = swapAthletes(racks, userId, t.userId);
+      if (next !== racks) onChange(next, `${nameOf(userId)} and ${nameOf(t.userId)} swapped`);
+    } else {
+      const next = moveAthlete(racks, userId, t.index);
+      if (next !== racks) onChange(next, `${nameOf(userId)} moved to ${rackName(t.index)}`);
+    }
+    tick();
+  };
+
+  const tapChip = (u: string) => {
+    if (moving && moving !== u) {
+      commit(moving, { kind: 'swap', userId: u });
+      setMoving(null);
+    } else setMoving(moving === u ? null : u);
+  };
+
+  const column = (index: number | null, ids: string[]) => {
+    const key = index == null ? 'u' : String(index);
+    const hot = over === `col:${key}`;
+    const canDropHere = moving && (index == null ? placed.has(moving) : !racks[index]?.userIds.includes(moving));
+    return (
+      <View
+        key={key}
+        ref={((v: Measurable | null) => {
+          geo.cols.set(key, v);
+        }) as never}
+        accessibilityLabel={`${rackName(index)}, ${ids.length} ${word}${ids.length === 1 ? '' : 's'}`}
+        style={{
+          flexGrow: 1,
+          flexBasis: 200,
+          maxWidth: 360,
+          minHeight: 140,
+          gap: 6,
+          padding: 10,
+          borderRadius: 14,
+          borderWidth: hot ? 2 : 1,
+          borderStyle: index == null ? 'dashed' : 'solid',
+          borderColor: hot ? colors.ink : colors.line,
+          backgroundColor: index == null ? 'transparent' : colors.card,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}>
+          {index != null && editing === index ? (
+            <View style={{ flex: 1 }}>
+              <Field
+                label={`Rack ${index + 1} name`}
+                value={racks[index].name}
+                maxLength={20}
+                autoFocus
+                onChangeText={(v) => onRename(index, v.slice(0, 20))}
+                onBlur={() => setEditing(null)}
+                onSubmitEditing={() => setEditing(null)}
+              />
+            </View>
+          ) : (
+            <>
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>
+                {`${rackName(index)} · ${ids.length}`}
+              </Text>
+              {index != null ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Rename ${rackName(index)}`} onPress={() => setEditing(index)} hitSlop={10} style={{ padding: 6 }}>
+                  <Icon name="pencil" size={14} color={colors.muted} />
+                </Pressable>
+              ) : null}
+            </>
+          )}
+        </View>
+        {ids.map((u) => (
+          <Chip
+            key={u}
+            userId={u}
+            name={nameOf(u)}
+            level={member(u)?.level ? LEVEL_NAME[member(u)!.level!] : null}
+            position={member(u)?.position ?? null}
+            selected={moving === u}
+            dragging={dragging === u}
+            hot={over === `chip:${u}`}
+            setRef={(v) => geo.chips.set(u, v)}
+            onTap={() => tapChip(u)}
+            actions={[...racks.map((_, i) => i), null].filter((i) => i !== index).map((i) => ({ name: `move:${i ?? 'u'}`, label: `Move to ${rackName(i)}` }))}
+            onAction={(a) => {
+              const k = a.slice(5);
+              commit(u, { kind: 'move', index: k === 'u' ? null : Number(k) });
+            }}
+            onDragStart={() => {
+              measureAll();
+              setMoving(null);
+              setDragging(u);
+              tick();
+            }}
+            onDragMove={(x, y) => {
+              const t = dropTarget({ x, y }, geo.rects.cols, geo.rects.chips, u);
+              setOver(t ? (t.kind === 'swap' ? `chip:${t.userId}` : `col:${t.index == null ? 'u' : t.index}`) : null);
+            }}
+            onDragEnd={(x, y) => {
+              const t = dropTarget({ x, y }, geo.rects.cols, geo.rects.chips, u);
+              setDragging(null);
+              setOver(null);
+              commit(u, t);
+            }}
+          />
+        ))}
+        {!ids.length ? <Text style={{ fontSize: 13, color: colors.muted }}>{index == null ? `Everyone has a rack.` : `Drop ${word}s here.`}</Text> : null}
+        {canDropHere ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              commit(moving!, { kind: 'move', index });
+              setMoving(null);
+            }}
+            style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.ink }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '600' }}>{`Move ${nameOf(moving!).split(' ')[0]} here`}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ fontSize: 13, color: colors.muted }}>
+        {Platform.OS === 'web'
+          ? `Drag a ${word} to another rack, or onto someone to swap. Or tap a name, then a rack.`
+          : `Press and hold a ${word}, then drag to another rack or onto someone to swap. Or tap a name, then a rack.`}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {unassigned.length || moving || dragging ? column(null, unassigned) : null}
+        {racks.map((r, i) => column(i, r.userIds))}
+      </View>
+    </View>
+  );
+}
+
+function Chip({
+  userId,
+  name,
+  level,
+  position,
+  selected,
+  dragging,
+  hot,
+  setRef,
+  onTap,
+  actions,
+  onAction,
+  onDragStart,
+  onDragMove,
+  onDragEnd,
+}: {
+  userId: string;
+  name: string;
+  level: string | null;
+  position: string | null;
+  selected: boolean;
+  dragging: boolean;
+  hot: boolean;
+  setRef: (v: Measurable | null) => void;
+  onTap: () => void;
+  actions: { name: string; label: string }[];
+  onAction: (name: string) => void;
+  onDragStart: () => void;
+  onDragMove: (x: number, y: number) => void;
+  onDragEnd: (x: number, y: number) => void;
+}) {
+  const [pan] = useState(() => new Animated.ValueXY());
+  const web = Platform.OS === 'web';
+  // Gesture state (mutable; never read to render). `armed`: native long press; `active`: a drag is on.
+  const [sb] = useState(() => new Bag({ armed: false, active: false, cb: { onDragStart, onDragMove, onDragEnd } }));
+  const st = sb.v;
+  useEffect(() => {
+    sb.patch({ cb: { onDragStart, onDragMove, onDragEnd } });
+  });
+  const [responder] = useState(() => {
+    const want = (g: { dx: number; dy: number }) => (web ? Math.abs(g.dx) + Math.abs(g.dy) > 6 : st.armed);
+    const stop = () => {
+      sb.patch({ active: false, armed: false });
+      pan.setValue({ x: 0, y: 0 });
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, g) => want(g),
+      onMoveShouldSetPanResponderCapture: (_, g) => want(g),
+      onPanResponderGrant: () => {
+        sb.patch({ active: true });
+        st.cb.onDragStart();
+      },
+      onPanResponderMove: (_, g) => {
+        pan.setValue({ x: g.dx, y: g.dy });
+        st.cb.onDragMove(g.moveX, g.moveY);
+      },
+      onPanResponderRelease: (_, g) => {
+        stop();
+        st.cb.onDragEnd(g.moveX, g.moveY);
+      },
+      onPanResponderTerminate: () => {
+        stop();
+        st.cb.onDragEnd(-1, -1);
+      },
+      onPanResponderTerminationRequest: () => false,
+    });
+  });
+  const handlers: GestureResponderHandlers = responder.panHandlers;
+  return (
+    <Animated.View
+      ref={setRef as never}
+      {...handlers}
+      style={{
+        transform: pan.getTranslateTransform(),
+        zIndex: dragging ? 10 : 0,
+        opacity: dragging ? 0.92 : 1,
+        ...(web ? ({ cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none', touchAction: 'none' } as object) : null),
+      }}
+      testID={`rack-chip-${userId}`}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}${selected ? ', selected' : ''}`}
+        accessibilityActions={actions}
+        onAccessibilityAction={(e) => onAction(e.nativeEvent.actionName)}
+        onPress={() => {
+          if (!st.active) onTap();
+        }}
+        onLongPress={() => {
+          if (!web) {
+            sb.patch({ armed: true });
+            tick();
+          }
+        }}
+        delayLongPress={250}
+        style={{
+          minHeight: 44,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+          borderRadius: 10,
+          borderWidth: selected || hot ? 2 : 1,
+          borderColor: selected || hot ? colors.ink : colors.line,
+          backgroundColor: colors.raised,
+        }}
+      >
+        <Text style={{ color: colors.faint, fontSize: 14 }}>⠿</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 15, fontWeight: selected ? '700' : '500' }} numberOfLines={1}>
+            {name}
+          </Text>
+          {level || position ? (
+            <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
+              {[level, position].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+}

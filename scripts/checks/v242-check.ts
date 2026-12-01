@@ -6,6 +6,7 @@ declare const require: (m: string) => unknown;
 declare const __dirname: string;
 const fs = require('fs') as { readFileSync: (p: string, e: 'utf8') => string; readdirSync: (p: string) => string[]; existsSync: (p: string) => boolean };
 const path = require('path') as { join: (...p: string[]) => string };
+const cp = require('child_process') as { execSync: (c: string, o: { cwd: string; encoding: 'utf8' }) => string };
 import { FLAGS } from '../../src/lib/flags';
 import { generateProgram, type GeneratorInput } from '../../src/lib/generator';
 import { planWeek, type BlockType } from '../../src/lib/generatorV3';
@@ -508,8 +509,9 @@ const ruleBad = (s: Session, opts: { table?: boolean } = {}) => {
   ok([...sKeys].every((k) => known.includes(k)) && [...rKeys].every((k) => rowKnown.includes(k)), `Data: sessions and rows use existing keys only (${[...sKeys].filter((k) => !known.includes(k)).join(',') || 'session ok'}; ${[...rKeys].filter((k) => !rowKnown.includes(k)).join(',') || 'rows ok'})`);
   const t = read('src/lib/types.ts');
   ok(/endType\?: EndType/.test(t) && /export type EndType = 'season' \| 'testing' \| 'break' \| 'none'/.test(t) && /export type GeneratedFormat = 'standard' \| 'stations' \| 'rack_rotation'/.test(t), 'Data: fixed values only (no free text) for endType and generatedFormat');
-  const migrations = fs.readdirSync(path.join(__dirname, '../../supabase/migrations'));
-  ok(migrations.length === 12 && migrations[migrations.length - 1] === '013_training_v3_p3.sql', `Data: no migration (latest is ${migrations[migrations.length - 1]})`);
+  // 2.4.3 test edit (Ryan, Dec 1 2026): scoped to the 2.4.2 release (tag v2.4.2), so later releases' migrations don't fail it.
+  const migrations = cp.execSync('git ls-tree --name-only refs/tags/v2.4.2 supabase/migrations/', { cwd: path.join(__dirname, '../..'), encoding: 'utf8' }).trim().split('\n').map((x) => x.split('/').pop()!).sort();
+  ok(migrations.length === 12 && migrations[migrations.length - 1] === '013_training_v3_p3.sql', `Data: no migration in the 2.4.2 release (latest at v2.4.2 is ${migrations[migrations.length - 1]})`);
   const backendSrc = read('src/lib/backend/supabase.ts') + read('src/lib/backend/local.ts');
   ok(!/athletesPerSession|athletes_per_session|perRack|groupSize/.test(backendSrc), 'Data: athletes per session is in no request body (no backend code sends it)');
   ok(read('src/lib/general.ts').includes('export function endDate') && !/function endDate/.test(read('src/lib/planner.ts')), 'Data: names kept distinct from the general.ts endDate() helper (trainer programs keep startDate/weeks)');

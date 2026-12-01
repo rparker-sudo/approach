@@ -144,9 +144,10 @@ const facing = ['src/app/workout.tsx', 'src/app/(tabs)/index.tsx', 'src/componen
 ok(/resolveFor\(|resolveSession\(/.test(facing) && !/session\.exercises\.map\(\(\w+\) => \(\s*<ExerciseRow/.test(facing), 'A8 (Product) athlete paths (Today, workout, stations, rotation) render resolveSession output (G-1); board and ticker payloads carry no plan exercises (v240 checks)');
 const soloP = { ...solo, levelAdjust: false };
 ok(levelAdjustFor(soloP, { levelAdjust: false }, 'me') === true && /program\.teamId \? \(/.test(read('src/components/ProgramSettings.tsx')) && /program\.teamId \? \(/.test(read('src/app/session.tsx')), 'A9 (Product) solo/personal programs always adjust to level; their settings have no level-adjust toggle');
-const schemaDiff = cp.execSync('git diff --stat a2aede1 -- supabase/schema.sql supabase/migrations', { cwd: path.join(__dirname, '../..'), encoding: 'utf8' }).trim();
-const migs = fs.readdirSync(path.join(__dirname, '../../supabase/migrations'));
-ok(!schemaDiff && !migs.some((m) => m.startsWith('014')), 'A10 (Product) schema diff empty since 2.4.0 (no migration, no server field)');
+// 2.4.3 test edit (Ryan, Dec 1 2026): scoped to the 2.4.1 release (tag v2.4.1), so later releases' migrations don't fail it.
+const schemaDiff = cp.execSync('git diff --stat a2aede1 refs/tags/v2.4.1 -- supabase/schema.sql supabase/migrations', { cwd: path.join(__dirname, '../..'), encoding: 'utf8' }).trim();
+const migs = cp.execSync('git ls-tree --name-only refs/tags/v2.4.1 supabase/migrations/', { cwd: path.join(__dirname, '../..'), encoding: 'utf8' }).trim().split('\n').map((x) => x.split('/').pop()!);
+ok(!schemaDiff && !migs.some((m) => m.startsWith('014')), 'A10 (Product) schema diff empty from 2.4.0 to the 2.4.1 release (no migration, no server field)');
 
 /* =================== PART D =================== */
 // Example 1: the founder's week.

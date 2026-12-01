@@ -12,6 +12,7 @@ import { adjustedFor, Level, levelAdjustFor, resolveExercise } from '../../lib/r
 import { FLAGS } from '../../lib/flags';
 import { rotationState } from '../../lib/rotationRun';
 import RotationRing from '../../components/RotationRing';
+import { CARD_GAP, fitRackGrid, fitRings, fitStations, RING_GAP } from '../../lib/boardFit';
 import { runState, stationFor, StationRun } from '../../lib/stations';
 import { BATTERY_LABEL } from '../../lib/testing';
 import { ALL, useTeams } from '../../lib/team';
@@ -273,9 +274,16 @@ function Board({ teamId }: { teamId: string }) {
 
   // [UX proposal] F9a: if the roster doesn't fit at the minimum tile height, page every 15 s.
   // Rack sections flow left to right and wrap: size tiles by simulating that flow so everything fits when it can.
-  const fit = arrange ? fitFlow(sections.map((x) => x.tiles.length), grid.w, grid.h) : fitGrid(shown.length, grid.w, grid.h);
+  // 2.4.3: arranged by rack, lay the racks out as a grid of cells sized to the screen (both dimensions) so every rack shows
+  // at once; page (as before) only when even the smallest readable tile doesn't fit.
+  const rackGrid = arrange && FLAGS.coachTools243 ? fitRackGrid(sections.map((x) => x.tiles.length), grid.w, grid.h) : null;
+  const fit = rackGrid
+    ? { w: rackGrid.tileW, h: rackGrid.tileH, perPage: shown.length }
+    : arrange
+    ? fitFlow(sections.map((x) => x.tiles.length), grid.w, grid.h)
+    : fitGrid(shown.length, grid.w, grid.h);
   const perPage = fit.perPage;
-  const flow = 'lineOf' in fit ? (fit as Flow) : null;
+  const flow = !rackGrid && 'lineOf' in fit ? (fit as Flow) : null;
   const pages = flow?.lineOf
     ? Math.max(1, Math.ceil((Math.max(0, ...flow.lineOf) + 1) / (flow.linesPerPage ?? 1)))
     : Math.max(1, Math.ceil(shown.length / Math.max(1, perPage)));
@@ -306,6 +314,12 @@ function Board({ teamId }: { teamId: string }) {
   const rotSession = FLAGS.rackRotation ? today_.per.find((x) => x.session?.format === 'rack_rotation')?.session : undefined;
   const rotNow = rotSession && run && run.sessionId.startsWith(`${rotSession.id}#`) ? rotationState(run, rotSession, now) : null;
   const ringOn = !!rotNow && !rotNow.done && view === 'live';
+  // 2.4.3: fit every rack on screen using both the width and the height of the body (no paging, no clipping).
+  const fitOn = FLAGS.coachTools243;
+  const ringClockH = big(48) * 1.3 + 12;
+  const ringFit = fitRings(sortedRacks.length, grid.w, grid.h - ringClockH);
+  const stMaxTiles = Math.max(1, ...sortedRacks.map((rk) => all.filter((x) => rk.userIds.includes(x.member.userId)).length));
+  const stFit = fitStations(stList.length, stMaxTiles, grid.w, grid.h, big(32) * 1.3 + big(24) * 1.3 + 12);
   const sessionLine = ringOn
     ? `Rack rotation · ${rotNow!.block.group} · Round ${rotNow!.round + 1} of ${rotNow!.block.rounds}`
     : gridOn
@@ -320,7 +334,7 @@ function Board({ teamId }: { teamId: string }) {
     body = (
       <View style={{ gap: 12 }}>
         <Text accessibilityLiveRegion="polite" style={{ color: P.ink, fontSize: big(48), fontWeight: '700', fontVariant: ['tabular-nums'] }}>{`Rotate in ${clock(rotNow!.secondsLeft)}`}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: fitOn ? RING_GAP : 16, justifyContent: fitOn ? 'center' : undefined }}>
           {sortedRacks.map((rk) => (
             <RotationRing
               key={rk.id}
@@ -330,7 +344,8 @@ function Board({ teamId }: { teamId: string }) {
               names={new Map((members ?? []).map((m) => [m.userId, m.boardName]))}
               lifting={new Set(live.filter((l) => l.state === 'lifting').map((l) => l.userId))}
               accent={accent}
-              size={Math.max(280, Math.min(520, Math.floor((grid.w - 32) / Math.min(3, Math.max(1, sortedRacks.length)))))}
+              size={fitOn ? ringFit.size : Math.max(280, Math.min(520, Math.floor((grid.w - 32) / Math.min(3, Math.max(1, sortedRacks.length)))))}
+              fit={fitOn}
               round={rotNow!.round}
               rounds={rotNow!.block.rounds}
               big={big}
@@ -341,14 +356,14 @@ function Board({ teamId }: { teamId: string }) {
     );
   else if (gridOn)
     body = (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: fitOn ? CARD_GAP : 16 }}>
         {stList.map((st, i) => {
           const rk = sortedRacks.find((_, k) => stationFor(k, rs!.round, stList.length) === i);
           const next = rk ? stList[stationFor(sortedRacks.indexOf(rk), rs!.round + 1, stList.length)] : null;
           const tiles = rk ? all.filter((x) => rk.userIds.includes(x.member.userId)) : [];
-          const tw = Math.max(200, Math.floor((grid.w - 16 * (Math.min(stList.length, 3) - 1)) / Math.min(stList.length, 3)) - 24);
+          const tw = fitOn ? stFit.cardW - 24 : Math.max(200, Math.floor((grid.w - 16 * (Math.min(stList.length, 3) - 1)) / Math.min(stList.length, 3)) - 24);
           return (
-            <View key={st.id} style={{ width: tw + 24, gap: 6, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: P.line }}>
+            <View key={st.id} style={{ width: tw + 24, height: fitOn ? stFit.cardH : undefined, gap: 6, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: P.line }}>
               <Text style={{ color: P.ink, fontSize: big(32), fontWeight: '700' }}>{st.name}</Text>
               {rk ? (
                 <Text style={{ color: P.muted, fontSize: big(24) }}>{`${rk.name} · ${st.name}${next && rs!.round + 1 < run!.rounds ? ` → ${next.name}` : ''}`}</Text>
@@ -357,7 +372,7 @@ function Board({ teamId }: { teamId: string }) {
               )}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {tiles.map((tile) => (
-                  <BoardTile key={tile.member.userId} tile={tile} w={Math.floor((tw - 8) / 2)} h={120} accent={accent} now={now} groupName={groupName} test={today_.test} />
+                  <BoardTile key={tile.member.userId} tile={tile} w={fitOn ? stFit.tileW : Math.floor((tw - 8) / 2)} h={fitOn ? stFit.tileH : 120} accent={accent} now={now} groupName={groupName} test={today_.test} />
                 ))}
               </View>
             </View>
@@ -378,9 +393,20 @@ function Board({ teamId }: { teamId: string }) {
   else if (!members.length) body = <Empty text={g ? 'No clients to show yet. Clients appear once they allow the class board.' : 'No athletes to show yet. Athletes appear once their board permission is on.'} />;
   else
     body = (
-      <View style={{ flexDirection: arrange ? 'row' : 'column', flexWrap: 'wrap', columnGap: 28, rowGap: 10 }}>
+      <View style={{ flexDirection: arrange ? 'row' : 'column', flexWrap: 'wrap', columnGap: rackGrid ? 20 : 28, rowGap: rackGrid ? 20 : 10 }}>
         {sections.map((sec, i) => {
           const tiles = sec.tiles.filter((x) => onPage.has(x.member.userId));
+          if (rackGrid)
+            return (
+              <View key={i} style={{ gap: 8, width: rackGrid.cellW, height: rackGrid.cellH, overflow: 'hidden' }}>
+                {sec.title ? <Text numberOfLines={1} style={{ color: P.ink, fontSize: Math.min(big(24), 26), fontWeight: '700' }}>{sec.title}</Text> : null}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
+                  {tiles.map((tile) => (
+                    <BoardTile key={tile.member.userId} tile={tile} w={fit.w} h={fit.h} accent={accent} now={now} groupName={groupName} test={today_.test} />
+                  ))}
+                </View>
+              </View>
+            );
           if (sec.title && !tiles.length && sec.tiles.length) return null; // on another page
           if (flow?.lineOf && Math.floor(flow.lineOf[i] / (flow.linesPerPage ?? 1)) !== pageIndex) return null;
           return (

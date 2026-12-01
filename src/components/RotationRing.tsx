@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import type { Rack } from '../lib/backend';
+import { RING_PAD, ringScale } from '../lib/boardFit';
 import { positionAt, positionName } from '../lib/rotation';
 import type { RotationBlock } from '../lib/types';
 import { Text } from './ui';
@@ -22,7 +23,8 @@ export default function RotationRing({
   size,
   round,
   rounds,
-  big,
+  big: bigIn,
+  fit = false,
 }: {
   rack: Rack;
   block: RotationBlock;
@@ -34,7 +36,10 @@ export default function RotationRing({
   round: number;
   rounds: number;
   big: (n: number) => number;
+  /** 2.4.3: size everything from `size` (the board fits every ring on screen) instead of the window width. */
+  fit?: boolean;
 }) {
+  const big = fit ? ringScale(size) : bigIn;
   const n = Math.max(1, block.positions.length);
   const order = [...rack.userIds].sort();
   const at: string[][] = block.positions.map(() => []);
@@ -42,15 +47,17 @@ export default function RotationRing({
     const name = names.get(u);
     if (name) at[positionAt(k, tick, block)].push(u);
   });
-  const node = { w: Math.max(120, Math.round(size * 0.36)), h: Math.max(64, Math.round(size * 0.2)) };
+  const node = fit
+    ? { w: Math.round(size * (n > 6 ? 0.3 : 0.36)), h: Math.round(size * (n > 6 ? 0.17 : 0.2)) }
+    : { w: Math.max(120, Math.round(size * 0.36)), h: Math.max(64, Math.round(size * 0.2)) };
   const r = size / 2 - Math.max(node.w, node.h) / 2;
   const list = block.positions.map((p, i) => `${at[i].map((u) => names.get(u)).join(' + ') || 'Open'} → ${positionName(p)}`).join(' · ');
   return (
-    <View style={{ gap: 8, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: P.line }}>
-      <Text style={{ color: P.ink, fontSize: big(32), fontWeight: '700' }}>{`${rack.name} · ${rack.userIds.length} athletes`}</Text>
+    <View style={{ gap: 8, padding: fit ? RING_PAD : 12, borderRadius: 16, borderWidth: 1, borderColor: P.line, width: fit ? size + RING_PAD * 2 + 2 : undefined }}>
+      <Text numberOfLines={fit ? 1 : undefined} style={{ color: P.ink, fontSize: big(32), fontWeight: '700' }}>{`${rack.name} · ${rack.userIds.length} athletes`}</Text>
       <View style={{ width: size, height: size, position: 'relative' }} accessibilityLabel={`${rack.name} rotation: ${list}`}>
         <View style={{ position: 'absolute', left: size / 2 - r, top: size / 2 - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: 1, borderColor: P.line }} />
-        <View style={{ position: 'absolute', left: 0, right: 0, top: size / 2 - 14, alignItems: 'center' }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, top: size / 2 - big(20) * 0.7, alignItems: 'center' }}>
           <Text style={{ color: P.muted, fontSize: big(20) }}>{`Round ${round + 1} of ${rounds}`}</Text>
         </View>
         {block.positions.map((p, i) => {
@@ -62,17 +69,29 @@ export default function RotationRing({
           return (
             <View
               key={i}
-              style={{ position: 'absolute', left: x, top: y, width: node.w, minHeight: node.h, backgroundColor: P.tile, borderRadius: 12, borderWidth: busy ? 3 : 1, borderColor: busy ? accent : P.line, padding: 6, gap: 2 }}
+              style={{ position: 'absolute', left: x, top: y, width: node.w, minHeight: node.h, backgroundColor: P.tile, borderRadius: 12, borderWidth: busy ? 3 : 1, borderColor: busy ? accent : P.line, padding: fit ? Math.max(3, Math.round(size * 0.012)) : 6, gap: 2 }}
             >
               <Text numberOfLines={1} style={{ color: P.muted, fontSize: big(20) }}>{`${i + 1} · ${positionName(p)}`}</Text>
               <Text numberOfLines={2} style={{ color: P.ink, fontSize: big(24), fontWeight: '700' }}>{who.length ? who.map((u) => names.get(u)).join(', ') : 'Open'}</Text>
-              {p.usesRack ? <Text style={{ color: P.muted, fontSize: big(14), fontWeight: '700', letterSpacing: 1 }}>RACK</Text> : null}
-              {busy ? <Text style={{ color: P.ink, fontSize: big(14) }}>Lifting</Text> : null}
+              {fit ? (
+                p.usesRack || busy ? (
+                  <Text numberOfLines={1} style={{ color: P.muted, fontSize: big(14) }}>
+                    {p.usesRack ? <Text style={{ color: P.muted, fontSize: big(14), fontWeight: '700', letterSpacing: 1 }}>RACK</Text> : null}
+                    {p.usesRack && busy ? ' · ' : ''}
+                    {busy ? <Text style={{ color: P.ink, fontSize: big(14) }}>Lifting</Text> : null}
+                  </Text>
+                ) : null
+              ) : (
+                <>
+                  {p.usesRack ? <Text style={{ color: P.muted, fontSize: big(14), fontWeight: '700', letterSpacing: 1 }}>RACK</Text> : null}
+                  {busy ? <Text style={{ color: P.ink, fontSize: big(14) }}>Lifting</Text> : null}
+                </>
+              )}
             </View>
           );
         })}
       </View>
-      <Text style={{ color: P.muted, fontSize: big(20) }}>{list}</Text>
+      <Text numberOfLines={fit ? 2 : undefined} style={{ color: P.muted, fontSize: big(20) }}>{list}</Text>
     </View>
   );
 }

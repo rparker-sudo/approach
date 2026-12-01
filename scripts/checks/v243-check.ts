@@ -68,8 +68,10 @@ ok([...presentIds(roster, new Set(['a', 'b']), H)].sort().join() === 'a,b,c', "w
 H = toggleHere(H, 'a', false);
 ok([...presentIds(roster, new Set(['a', 'b']), H)].sort().join() === 'b,c', "who's here: the coach marks a checked-in athlete not here");
 const racks2 = [{ name: 'Rack 1', userIds: ['b'] }, { name: 'Rack 2', userIds: ['c', 'a'] }];
-const sy = syncRacks(racks2, new Set(['b', 'c', 'd']));
+const sy = syncRacks(racks2, new Set(['b', 'c', 'd']), new Set(['a']));
+const sy0 = syncRacks(racks2, new Set(), new Set());
 ok(!!sy && sy.removed.join() === 'a' && sy.added.length === 1 && sy.added[0].userId === 'd' && sy.racks.every((r) => r.userIds.length === 1 || r.userIds.length === 2) && sy.racks.flatMap((r) => r.userIds).sort().join() === 'b,c,d', 'racks follow who\'s here: late arrival joins the smallest rack, not-here comes off');
+ok(sy0 === null, 'racks: an empty who\'s-here list (still loading) never takes anyone off');
 ok(syncRacks([{ name: 'R', userIds: ['b'] }], new Set(['b'])) === null, 'racks unchanged when who\'s here matches');
 
 // Rack clock: the same run shape as the coach's clock (rotationRun / rotationState).

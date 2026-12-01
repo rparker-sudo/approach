@@ -71,7 +71,7 @@ export default function RotationRing({
               key={i}
               style={{ position: 'absolute', left: x, top: y, width: node.w, minHeight: node.h, backgroundColor: P.tile, borderRadius: 12, borderWidth: busy ? 3 : 1, borderColor: busy ? accent : P.line, padding: fit ? Math.max(3, Math.round(size * 0.012)) : 6, gap: 2 }}
             >
-              <Text numberOfLines={1} style={{ color: P.muted, fontSize: big(20) }}>{`${i + 1} · ${positionName(p)}`}</Text>
+              <Text numberOfLines={fit ? 2 : 1} style={{ color: P.muted, fontSize: big(20) }}>{`${i + 1} · ${positionName(p)}`}</Text>
               <Text numberOfLines={2} style={{ color: P.ink, fontSize: big(24), fontWeight: '700' }}>{who.length ? who.map((u) => names.get(u)).join(', ') : 'Open'}</Text>
               {fit ? (
                 p.usesRack || busy ? (

@@ -9,7 +9,7 @@ import type { RackDraft } from './rackMoves';
  *  - The list lives on the coach's device only (AsyncStorage, keyed by team and day; earlier days are dropped). It is
  *    never sent to the server and never written to attendance.
  *  - Once the coach builds today's racks, anyone who becomes here later is placed on the smallest rack (R6 rule), and
- *    anyone the coach marks not here comes off their rack.
+ *    anyone the coach marks not here comes off their rack (nobody else is ever taken off).
  */
 export type HereState = { day: string; here: string[]; away: string[]; builtDay: string | null };
 
@@ -48,10 +48,11 @@ export function toggleHere(s: HereState, userId: string, here: boolean): HereSta
  * Keep today's racks in step with Who's here: present athletes not on a rack go to the smallest rack; athletes not
  * here come off. Returns the new racks and who was added (for the coach's notice), or null when nothing changes.
  */
-export function syncRacks(racks: RackDraft[], present: Set<string>): { racks: RackDraft[]; added: { userId: string; rack: number }[]; removed: string[] } | null {
+export function syncRacks(racks: RackDraft[], present: Set<string>, away: Set<string> = new Set()): { racks: RackDraft[]; added: { userId: string; rack: number }[]; removed: string[] } | null {
   if (!racks.length) return null;
-  const removed = racks.flatMap((r) => r.userIds.filter((u) => !present.has(u)));
-  const next = racks.map((r) => ({ ...r, userIds: r.userIds.filter((u) => present.has(u)) }));
+  // Only athletes the coach marked not here come off (never because a list hasn't loaded yet).
+  const removed = racks.flatMap((r) => r.userIds.filter((u) => away.has(u)));
+  const next = racks.map((r) => ({ ...r, userIds: r.userIds.filter((u) => !away.has(u)) }));
   const placed = new Set(next.flatMap((r) => r.userIds));
   const added: { userId: string; rack: number }[] = [];
   for (const u of [...present].sort()) {

@@ -55,6 +55,7 @@ export default function RackBoard({
   const geo = bag.v;
 
   const word = general ? 'client' : 'athlete';
+  const aWord = general ? 'a client' : 'an athlete';
   const member = (u: string) => roster.find((m) => m.userId === u);
   const nameOf = (u: string) => member(u)?.name ?? (general ? 'Client' : 'Athlete');
   const placed = new Set(racks.flatMap((r) => r.userIds));
@@ -64,8 +65,16 @@ export default function RackBoard({
   const measureAll = () => {
     const cols: typeof geo.rects.cols = [];
     const chips: typeof geo.rects.chips = [];
-    geo.cols.forEach((v, k) => v?.measureInWindow((x, y, w, h) => cols.push({ index: k === 'u' ? null : Number(k), rect: { x, y, w, h } })));
-    geo.chips.forEach((v, k) => v?.measureInWindow((x, y, w, h) => chips.push({ userId: k, rect: { x, y, w, h } })));
+    // Web: the DOM rect right away; native: measureInWindow (done before the first move arrives).
+    const measure = (v: Measurable | null, done: (r: Rect) => void) => {
+      const el = v as unknown as { getBoundingClientRect?: () => DOMRect } | null;
+      if (el?.getBoundingClientRect) {
+        const r = el.getBoundingClientRect();
+        done({ x: r.left, y: r.top, w: r.width, h: r.height });
+      } else v?.measureInWindow((x, y, w, h) => done({ x, y, w, h }));
+    };
+    geo.cols.forEach((v, k) => measure(v, (rect) => cols.push({ index: k === 'u' ? null : Number(k), rect })));
+    geo.chips.forEach((v, k) => measure(v, (rect) => chips.push({ userId: k, rect })));
     bag.patch({ rects: { cols, chips } });
   };
 
@@ -195,8 +204,8 @@ export default function RackBoard({
     <View style={{ gap: 8 }}>
       <Text style={{ fontSize: 13, color: colors.muted }}>
         {Platform.OS === 'web'
-          ? `Drag a ${word} to another rack, or onto someone to swap. Or tap a name, then a rack.`
-          : `Press and hold a ${word}, then drag to another rack or onto someone to swap. Or tap a name, then a rack.`}
+          ? `Drag ${aWord} to another rack, or onto someone to swap. Or tap a name, then a rack.`
+          : `Press and hold ${aWord}, then drag to another rack or onto someone to swap. Or tap a name, then a rack.`}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {unassigned.length || moving || dragging ? column(null, unassigned) : null}
@@ -274,7 +283,44 @@ function Chip({
       onPanResponderTerminationRequest: () => false,
     });
   });
-  const handlers: GestureResponderHandlers = responder.panHandlers;
+  // Web: plain pointer events (mouse, pen and touch in the browser). Native: the responder above (long press, then drag).
+  const webHandlers = {
+    onPointerDown: (ev: unknown) => {
+      // react-native-web hands over the DOM pointer event (nativeEvent on some versions).
+      const e = ((ev as { nativeEvent?: PointerEvent }).nativeEvent ?? ev) as PointerEvent;
+      if (e.button != null && e.button !== 0) return;
+      const x0 = e.clientX;
+      const y0 = e.clientY;
+      let dragging = false;
+      const move = (m: PointerEvent) => {
+        const dx = m.clientX - x0;
+        const dy = m.clientY - y0;
+        if (!dragging) {
+          if (Math.abs(dx) + Math.abs(dy) <= 6) return;
+          dragging = true;
+          sb.patch({ active: true });
+          st.cb.onDragStart();
+        }
+        m.preventDefault();
+        pan.setValue({ x: dx, y: dy });
+        st.cb.onDragMove(m.clientX, m.clientY);
+      };
+      const up = (u: PointerEvent) => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        if (!dragging) return;
+        pan.setValue({ x: 0, y: 0 });
+        st.cb.onDragEnd(u.type === 'pointercancel' ? -1 : u.clientX, u.type === 'pointercancel' ? -1 : u.clientY);
+        // Let the click that follows a drag pass without selecting the chip.
+        setTimeout(() => sb.patch({ active: false }), 0);
+      };
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    },
+  };
+  const handlers = (web ? webHandlers : responder.panHandlers) as GestureResponderHandlers;
   return (
     <Animated.View
       ref={setRef as never}

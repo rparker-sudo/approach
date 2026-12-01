@@ -32,6 +32,7 @@ export default function StartWorkout() {
   const [racks, setRacks] = useState<RackDraft[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [polled, setPolled] = useState(false);
 
   // Device-only Who's here.
   useEffect(() => {
@@ -51,6 +52,7 @@ export default function StartWorkout() {
     try {
       const [r, rk] = await Promise.all([backend.listReadiness(teamId, day), backend.listRacks(teamId)]);
       setChecked(new Set(r.map((x) => x.userId)));
+      setPolled(true);
       setRacks(rk.sort((a, b) => a.sortOrder - b.sortOrder).map((x) => ({ name: x.name, userIds: x.userIds })));
     } catch {
       /* offline: keep the last values */
@@ -70,8 +72,8 @@ export default function StartWorkout() {
   // After today's racks are built: keep them in step with Who's here (late arrivals in, "not here" out).
   const presentKey = [...present].sort().join();
   useEffect(() => {
-    if (!built || !racks) return;
-    const res = syncRacks(racks, present);
+    if (!built || !racks || !roster.length || !polled) return;
+    const res = syncRacks(racks, present, new Set(st.away));
     if (!res) return;
     backend
       .saveRacks(teamId, res.racks)
@@ -81,7 +83,7 @@ export default function StartWorkout() {
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, presentKey, racks?.length]);
+  }, [built, presentKey, racks?.length, roster.length, polled]);
 
   if (!team) return <Body muted>Team not found.</Body>;
   const g = team.kind === 'general';

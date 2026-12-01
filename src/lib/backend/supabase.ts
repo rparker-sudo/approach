@@ -981,6 +981,24 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       return r ? { teamId, day, sessionId: r.session_id, round: r.round, rounds: r.rounds, stationSec: r.station_sec, transitionSec: 0, rotateAt: r.rotate_at, endedAt: r.ended_at } : null;
     },
 
+    async listRackClocks(teamId, day) {
+      const { data, error } = await sb.from('rack_clocks').select('rack_order,session_id,round,rounds,station_sec,rotate_at,ended_at').eq('team_id', teamId).eq('day', day);
+      if (isMissing(error)) return [];
+      if (error) fail(error);
+      return (data as { rack_order: number; session_id: string; round: number; rounds: number; station_sec: number; rotate_at: string; ended_at: string | null }[]).map((r) => ({
+        teamId,
+        day,
+        rackOrder: r.rack_order,
+        sessionId: r.session_id,
+        round: r.round,
+        rounds: r.rounds,
+        stationSec: r.station_sec,
+        transitionSec: 0,
+        rotateAt: r.rotate_at,
+        endedAt: r.ended_at,
+      }));
+    },
+
     async saveMyRackClock(run, onlyIfAbsent) {
       const { error } = await sb.rpc('save_my_rack_clock', {
         t: run.teamId,

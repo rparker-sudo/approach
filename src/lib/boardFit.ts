@@ -60,36 +60,64 @@ export function fitStations(n: number, maxTiles: number, w: number, h: number, h
   return score < 0 ? fallback : out;
 }
 
-/** Smallest tile the live view will draw before it falls back to paging (BoardTile text stays readable down to this). */
-export const MIN_TILE = { w: 120, h: 80 };
-const SECTION_HEADER = 44;
-const SECTION_GAP = 20;
-const TILE_GAP_LIVE = 12;
+/** Below this, a tile switches to its compact one-line form (name and status): a full tile needs about 120 px for its lines, progress bar and status pill. The board never pages by rack. */
+export const COMPACT_BELOW = { w: 160, h: 120 };
+/** Rack cell title (≤ 26 px text, one line) plus the 8 px gap under it; the board renders with these same numbers. */
+export const SECTION_HEADER = 44;
+export const SECTION_GAP = 16;
+export const TILE_GAP_LIVE = 10;
+
+export type RackGrid = { cols: number; cellW: number; cellH: number; inner: number; tileW: number; tileH: number; compact: boolean };
 
 /**
  * Live view arranged by rack: every rack is a cell in a grid of `cols` cells per row; inside a cell the rack's tiles wrap
- * in `inner` columns. Picks the layout with the biggest tiles at which every rack fits. `null` when even the smallest
- * tile doesn't fit (the caller pages, as in 2.4.2).
+ * in `inner` columns. Picks the layout with the biggest tiles at which every rack fits; tiles shrink (and go compact)
+ * as needed, so every rack always shows at once. `null` only when there's nothing to lay out yet.
  */
-export function fitRackGrid(counts: number[], w: number, h: number): { cols: number; cellW: number; cellH: number; inner: number; tileW: number; tileH: number } | null {
+export function fitRackGrid(counts: number[], w: number, h: number): RackGrid | null {
   const R = counts.length;
   if (!R || w <= 0 || h <= 0) return null;
   const maxN = Math.max(1, ...counts);
-  let best: { cols: number; cellW: number; cellH: number; inner: number; tileW: number; tileH: number; score: number } | null = null;
+  let best: (RackGrid & { score: number }) | null = null;
   for (let c = 1; c <= R; c++) {
     const rows = Math.ceil(R / c);
     const cellW = Math.floor((w - SECTION_GAP * (c - 1)) / c);
     const cellH = Math.floor((h - SECTION_GAP * (rows - 1)) / rows);
+    if (cellW <= 0 || cellH <= SECTION_HEADER) continue;
     for (let k = 1; k <= maxN; k++) {
       const tileRows = Math.ceil(maxN / k);
       const tileW = Math.floor((cellW - TILE_GAP_LIVE * (k - 1)) / k);
       const tileH = Math.min(Math.floor((cellH - SECTION_HEADER - TILE_GAP_LIVE * (tileRows - 1)) / tileRows), Math.floor(tileW * 0.8));
-      if (tileW < MIN_TILE.w || tileH < MIN_TILE.h) continue;
-      const score = Math.min(tileW, tileH * 1.25);
-      if (!best || score > best.score) best = { cols: c, cellW, cellH, inner: k, tileW, tileH, score };
+      if (tileW < 40 || tileH < 18) continue;
+      // Readable size: the tile's short side at a 1.25 : 1 shape; compact tiles need width more than height.
+      const compact = tileW < COMPACT_BELOW.w || tileH < COMPACT_BELOW.h;
+      const score = compact ? Math.min(tileW / 4, tileH) : Math.min(tileW, tileH * 1.25);
+      const rank = (compact ? 0 : 10000) + score;
+      if (!best || rank > best.score) best = { cols: c, cellW, cellH, inner: k, tileW, tileH, compact, score: rank };
     }
   }
-  if (!best) return null;
+  if (!best) {
+    // Extreme: a strip per rack, one name per line.
+    const cellW = Math.floor((w - SECTION_GAP * (R - 1)) / R);
+    const tileH = Math.max(14, Math.floor((h - SECTION_HEADER - (maxN - 1) * 2) / maxN));
+    return { cols: R, cellW, cellH: h, inner: 1, tileW: cellW, tileH, compact: true };
+  }
   const { score: _score, ...out } = best;
   return out;
+}
+
+/** One grid (not by rack): the largest tiles at which everyone fits; compact when small. Never pages. */
+export function fitAll(n: number, w: number, h: number, gap = 12): { w: number; h: number; compact: boolean } {
+  if (!n || w <= 0 || h <= 0) return { w: 280, h: 170, compact: false };
+  let best = { w: 0, h: 0, compact: true, rank: -1 };
+  for (let c = 1; c <= n; c++) {
+    const rows = Math.ceil(n / c);
+    const tw = Math.floor((w - gap * (c - 1)) / c);
+    const th = Math.min(Math.floor((h - gap * (rows - 1)) / rows), Math.floor(tw * 0.8));
+    if (tw < 40 || th < 14) continue;
+    const compact = tw < COMPACT_BELOW.w || th < COMPACT_BELOW.h;
+    const rank = (compact ? 0 : 10000) + (compact ? Math.min(tw / 4, th) : Math.min(tw, th * 1.25));
+    if (rank > best.rank) best = { w: tw, h: th, compact, rank };
+  }
+  return { w: best.w || w, h: best.h || 14, compact: best.compact };
 }

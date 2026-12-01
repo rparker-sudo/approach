@@ -12,7 +12,7 @@ import { adjustedFor, Level, levelAdjustFor, resolveExercise } from '../../lib/r
 import { FLAGS } from '../../lib/flags';
 import { rotationState } from '../../lib/rotationRun';
 import RotationRing from '../../components/RotationRing';
-import { CARD_GAP, fitRackGrid, fitRings, fitStations, RING_GAP } from '../../lib/boardFit';
+import { CARD_GAP, fitAll, fitRackGrid, fitRings, fitStations, RING_GAP, SECTION_GAP, TILE_GAP_LIVE } from '../../lib/boardFit';
 import QRCode from '../../components/QRCode';
 import { APP_URL } from '../../lib/links';
 import { runState, stationFor, StationRun } from '../../lib/stations';
@@ -85,6 +85,7 @@ function Board({ teamId }: { teamId: string }) {
   const [tests, setTests] = useState<BoardTest[]>([]);
   const [racks, setRacks] = useState<Rack[]>([]);
   const [run, setRun] = useState<StationRun | null>(null);
+  const [rackClocks, setRackClocks] = useState<(StationRun & { rackOrder: number })[]>([]);
   const [connected, setConnected] = useState(true);
   const [lastOk, setLastOk] = useState(() => Date.now());
   const [view, setView] = useState<'live' | 'season'>('live');
@@ -110,6 +111,8 @@ function Board({ teamId }: { teamId: string }) {
         backend.listRacks(teamId),
         backend.getStationRun(teamId, day),
       ]);
+      // 2.4.4: each rack's own clock (ring view between the coach's clocks). Older servers without 016: none.
+      setRackClocks(FLAGS.coachTools243 ? await backend.listRackClocks(teamId, day).catch(() => []) : []);
       setRun(sr);
       setMembers(m);
       setLive(l);
@@ -269,8 +272,12 @@ function Board({ teamId }: { teamId: string }) {
             const tiles = shown.filter((x) => r.userIds.includes(x.member.userId));
             return { title: tiles.length ? `${r.name} · ${tiles.length} ${g ? 'client' : 'athlete'}${tiles.length === 1 ? '' : 's'}` : r.name, tiles };
           }),
-        // [UX proposal] F9b: athletes on the board who aren't on a rack.
-        ...(shown.some((x) => !rackOf(x.member.userId)) ? [{ title: g ? 'Other clients' : 'Other athletes', tiles: shown.filter((x) => !rackOf(x.member.userId)) }] : []),
+        // [UX proposal] F9b: athletes on the board who aren't on a rack. 2.4.4: only once they've started, so people who
+        // haven't arrived take no space (and nothing hints at who's missing).
+        ...(() => {
+          const other = shown.filter((x) => !rackOf(x.member.userId) && (!FLAGS.coachTools243 || x.state !== 'not_started'));
+          return other.length ? [{ title: g ? 'Other clients' : 'Other athletes', tiles: other }] : [];
+        })(),
       ]
     : [{ title: null, tiles: shown }];
 
@@ -278,9 +285,14 @@ function Board({ teamId }: { teamId: string }) {
   // Rack sections flow left to right and wrap: size tiles by simulating that flow so everything fits when it can.
   // 2.4.3: arranged by rack, lay the racks out as a grid of cells sized to the screen (both dimensions) so every rack shows
   // at once; page (as before) only when even the smallest readable tile doesn't fit.
+  // 2.4.4: tiles shrink (compact below 150 × 84) so every rack, and in the plain grid everyone, shows at once. No paging.
   const rackGrid = arrange && FLAGS.coachTools243 ? fitRackGrid(sections.map((x) => x.tiles.length), grid.w, grid.h) : null;
+  const allFit = !arrange && FLAGS.coachTools243 ? fitAll(shown.length, grid.w, grid.h, GAP) : null;
+  const compact = rackGrid?.compact ?? allFit?.compact ?? false;
   const fit = rackGrid
     ? { w: rackGrid.tileW, h: rackGrid.tileH, perPage: shown.length }
+    : allFit
+    ? { w: allFit.w, h: allFit.h, perPage: shown.length }
     : arrange
     ? fitFlow(sections.map((x) => x.tiles.length), grid.w, grid.h)
     : fitGrid(shown.length, grid.w, grid.h);
@@ -315,10 +327,29 @@ function Board({ teamId }: { teamId: string }) {
   // name, countdown); never loads, reps done, RPE, level, check-ins or "your version" (G-4).
   const rotSession = FLAGS.rackRotation ? today_.per.find((x) => x.session?.format === 'rack_rotation')?.session : undefined;
   const rotNow = rotSession && run && run.sessionId.startsWith(`${rotSession.id}#`) ? rotationState(run, rotSession, now) : null;
-  const ringOn = !!rotNow && !rotNow.done && view === 'live';
+  const coachRing = !!rotNow && !rotNow.done;
+  // 2.4.4 (founder request): on a rack rotation day the board shows the rack rings all the time, not only while the coach's
+  // clock runs. Each ring follows the coach's clock when it runs, else that rack's own clock, else waits at block A.
+  const ringAlways = FLAGS.coachTools243 && !!rotSession && (rotSession.rotation?.length ?? 0) > 0 && sortedRacks.length > 0 && !today_.test && rotSession.location !== 'home';
+  const ringOn = view === 'live' && (coachRing || ringAlways);
+  const rotBlocksAll = rotSession?.rotation ?? [];
+  type RingState = { block: NonNullable<typeof rotNow>['block']; tick: number; round: number; center: string; running: boolean };
+  const ringFor = (rk: Rack): RingState | null => {
+    if (!rotSession || !rotBlocksAll.length) return null;
+    if (coachRing) return { block: rotNow!.block, tick: rotNow!.tick, round: rotNow!.round, center: `Round ${rotNow!.round + 1} of ${rotNow!.block.rounds}`, running: true };
+    const c = rackClocks.find((x) => x.rackOrder === rk.sortOrder && x.sessionId.startsWith(`${rotSession.id}#`));
+    const st = c ? rotationState(c, rotSession, now) : null;
+    if (st && !st.done) return { block: st.block, tick: st.tick, round: st.round, center: `${st.block.group} · Round ${st.round + 1} of ${st.block.rounds} · ${clock(st.secondsLeft)}`, running: true };
+    // Waiting: the next block this rack hasn't run (after its own clock's last block, or the coach's).
+    const last = st?.block.group ?? (rotNow?.done ? rotNow.block.group : null);
+    const nextIdx = last ? rotBlocksAll.findIndex((b) => b.group === last) + 1 : 0;
+    const b = rotBlocksAll[nextIdx];
+    if (!b) return { block: rotBlocksAll[rotBlocksAll.length - 1], tick: 0, round: 0, center: 'Finished', running: false };
+    return { block: b, tick: 0, round: 0, center: `${b.group} · Waiting to start`, running: false };
+  };
   // 2.4.3: fit every rack on screen using both the width and the height of the body (no paging, no clipping).
   const fitOn = FLAGS.coachTools243;
-  const ringClockH = big(48) * 1.3 + 12;
+  const ringClockH = (coachRing || !FLAGS.coachTools243 ? big(48) : big(28)) * 1.3 + 12;
   const ringFit = fitRings(sortedRacks.length, grid.w, grid.h - ringClockH);
   const stMaxTiles = Math.max(1, ...sortedRacks.map((rk) => all.filter((x) => rk.userIds.includes(x.member.userId)).length));
   const stFit = fitStations(stList.length, stMaxTiles, grid.w, grid.h, big(32) * 1.3 + big(24) * 1.3 + 12);
@@ -326,7 +357,9 @@ function Board({ teamId }: { teamId: string }) {
   const rotBlocks = rotSession?.rotation ?? [];
   const rotIdx = rotNow ? rotBlocks.findIndex((b) => b.group === rotNow.block.group) : -1;
   const lastTick = !!rotNow && rotNow.tick + 1 >= rotNow.block.rounds * Math.max(1, rotNow.block.positions.length);
-  const ringClockLine = rotNow
+  const ringClockLine = !coachRing
+    ? `Rack rotation · ${rotSession?.name ?? ''} · Each rack follows its own clock`
+    : rotNow
     ? lastTick
       ? `Block ${rotNow.block.group} ends in ${clock(rotNow.secondsLeft)}${rotBlocks[rotIdx + 1] ? ` · Up next: Block ${rotBlocks[rotIdx + 1].group}` : ' · Last block'}`
       : `Rotate in ${clock(rotNow.secondsLeft)} · Block ${rotIdx + 1} of ${rotBlocks.length}`
@@ -334,8 +367,10 @@ function Board({ teamId }: { teamId: string }) {
   // 2.4.3 founder override: before the workout starts, a code athletes scan to check in (opens the app; no data on it).
   const checkInUrl = APP_URL ? `${APP_URL}/` : Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}/` : null;
   const showCheckInQr = FLAGS.coachTools243 && view === 'live' && !!checkInUrl && !run && today_.lifting.length > 0 && !today_.test;
-  const sessionLine = ringOn
+  const sessionLine = ringOn && coachRing
     ? `Rack rotation · ${rotNow!.block.group} · Round ${rotNow!.round + 1} of ${rotNow!.block.rounds}`
+    : ringOn
+    ? `Rack rotation · ${rotSession!.name}`
     : gridOn
     ? `Stations · Round ${rs!.round + 1} of ${run!.rounds}`
     : today_.test
@@ -347,26 +382,32 @@ function Board({ teamId }: { teamId: string }) {
   else if (ringOn)
     body = (
       <View style={{ gap: 12 }}>
-        <Text accessibilityLiveRegion="polite" numberOfLines={1} style={{ color: P.ink, fontSize: big(48), fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+        <Text accessibilityLiveRegion="polite" numberOfLines={1} style={{ color: coachRing ? P.ink : P.muted, fontSize: coachRing ? big(48) : big(28), fontWeight: '700', fontVariant: ['tabular-nums'] }}>
           {fitOn ? ringClockLine : `Rotate in ${clock(rotNow!.secondsLeft)}`}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: fitOn ? RING_GAP : 16, justifyContent: fitOn ? 'center' : undefined }}>
-          {sortedRacks.map((rk) => (
+          {sortedRacks.map((rk) => {
+            const rg = ringFor(rk);
+            if (!rg) return null;
+            return (
             <RotationRing
               key={rk.id}
               rack={rk}
-              block={rotNow!.block}
-              tick={rotNow!.tick}
+              block={rg.block}
+              tick={rg.tick}
+              center={rg.center}
+              idle={!rg.running}
               names={new Map((members ?? []).map((m) => [m.userId, m.boardName]))}
               lifting={new Set(live.filter((l) => l.state === 'lifting').map((l) => l.userId))}
               accent={accent}
               size={fitOn ? ringFit.size : Math.max(280, Math.min(520, Math.floor((grid.w - 32) / Math.min(3, Math.max(1, sortedRacks.length)))))}
               fit={fitOn}
-              round={rotNow!.round}
-              rounds={rotNow!.block.rounds}
+              round={rg.round}
+              rounds={rg.block.rounds}
               big={big}
             />
-          ))}
+            );
+          })}
         </View>
       </View>
     );
@@ -409,16 +450,16 @@ function Board({ teamId }: { teamId: string }) {
   else if (!members.length) body = <Empty text={g ? 'No clients to show yet. Clients appear once they allow the class board.' : 'No athletes to show yet. Athletes appear once their board permission is on.'} />;
   else
     body = (
-      <View style={{ flexDirection: arrange ? 'row' : 'column', flexWrap: 'wrap', columnGap: rackGrid ? 20 : 28, rowGap: rackGrid ? 20 : 10 }}>
+      <View style={{ flexDirection: arrange ? 'row' : 'column', flexWrap: 'wrap', columnGap: rackGrid ? SECTION_GAP : 28, rowGap: rackGrid ? SECTION_GAP : 10 }}>
         {sections.map((sec, i) => {
           const tiles = sec.tiles.filter((x) => onPage.has(x.member.userId));
           if (rackGrid)
             return (
               <View key={i} style={{ gap: 8, width: rackGrid.cellW, height: rackGrid.cellH, overflow: 'hidden' }}>
                 {sec.title ? <Text numberOfLines={1} style={{ color: P.ink, fontSize: Math.min(big(24), 26), fontWeight: '700' }}>{sec.title}</Text> : null}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP_LIVE }}>
                   {tiles.map((tile) => (
-                    <BoardTile key={tile.member.userId} tile={tile} w={fit.w} h={fit.h} accent={accent} now={now} groupName={groupName} test={today_.test} />
+                    <BoardTile key={tile.member.userId} tile={tile} w={fit.w} h={fit.h} accent={accent} now={now} groupName={groupName} test={today_.test} compact={compact} />
                   ))}
                 </View>
               </View>
@@ -430,7 +471,7 @@ function Board({ teamId }: { teamId: string }) {
               {sec.title ? <Text style={{ color: P.ink, fontSize: big(24), fontWeight: '700' }}>{sec.title}</Text> : null}
               <View style={{ flexDirection: 'row', flexWrap: arrange ? 'nowrap' : 'wrap', gap: GAP }}>
                 {tiles.map((tile) => (
-                  <BoardTile key={tile.member.userId} tile={tile} w={fit.w} h={fit.h} accent={accent} now={now} groupName={groupName} test={today_.test} />
+                  <BoardTile key={tile.member.userId} tile={tile} w={fit.w} h={fit.h} accent={accent} now={now} groupName={groupName} test={today_.test} compact={compact} />
                 ))}
               </View>
             </View>
@@ -603,6 +644,7 @@ function BoardTile({
   now,
   groupName,
   test,
+  compact = false,
 }: {
   tile: Tile;
   w: number;
@@ -611,6 +653,8 @@ function BoardTile({
   now: number;
   groupName: (g: string | null) => string;
   test?: TestBattery;
+  /** 2.4.4: small tiles: one line, the board name and a short status (no rows of detail). */
+  compact?: boolean;
 }) {
   const l = tile.live;
   const s = (n: number) => Math.max(12, Math.min(n, (n * h) / 200, (n * w) / 300));
@@ -649,6 +693,37 @@ function BoardTile({
     line3 = l?.setIndex && l.setCount ? `Set ${l.setIndex} of ${l.setCount}${l.lastReps ? ` · last set ${l.lastReps} reps` : ''}` : null;
   }
   const pct = l && l.setsTotal ? Math.min(1, l.setsDone / l.setsTotal) : 0;
+  if (compact) {
+    const fs = Math.max(11, Math.min(26, h * 0.42, w / 7));
+    const short = tile.state === 'resting' ? clock(rest) : tile.state === 'done' ? 'Done' : tile.state === 'lifting' ? (l?.setsTotal ? `${l.setsDone}/${l.setsTotal}` : 'Lifting') : tile.state === 'warming_up' ? 'Warm-up' : '–';
+    return (
+      <View
+        accessibilityLabel={`${tile.member.boardName}, ${pill.text}`}
+        style={{
+          width: w,
+          height: h,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          paddingHorizontal: Math.max(4, Math.min(10, h * 0.2)),
+          backgroundColor: P.tile,
+          borderRadius: Math.min(10, h / 3),
+          borderWidth: done ? 2 : 1,
+          borderStyle: tile.state === 'not_started' ? 'dashed' : 'solid',
+          borderColor: done ? accent : P.line,
+          overflow: 'hidden',
+        }}
+      >
+        <Text numberOfLines={1} style={{ flex: 1, color: P.ink, fontSize: fs, fontWeight: '700' }}>
+          {tile.member.boardName}
+          {tile.prs > 0 && !test ? <Text style={{ color: accent, fontSize: fs * 0.7 }}> PR</Text> : null}
+        </Text>
+        <View style={{ backgroundColor: pill.fill, borderWidth: 1, borderColor: pill.border, borderRadius: 999, paddingHorizontal: 6 }}>
+          <Text numberOfLines={1} style={{ color: pill.ink, fontWeight: '700', fontSize: fs * 0.75, fontVariant: ['tabular-nums'] }}>{short}</Text>
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       style={{

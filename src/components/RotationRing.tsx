@@ -25,6 +25,8 @@ export default function RotationRing({
   rounds,
   big: bigIn,
   fit = false,
+  center,
+  idle = false,
 }: {
   rack: Rack;
   block: RotationBlock;
@@ -38,6 +40,10 @@ export default function RotationRing({
   big: (n: number) => number;
   /** 2.4.3: size everything from `size` (the board fits every ring on screen) instead of the window width. */
   fit?: boolean;
+  /** 2.4.4: the ring's own middle line (its clock, "Waiting to start", "Finished"); default "Round x of y". */
+  center?: string;
+  /** 2.4.4: no clock running for this rack: nobody shows as lifting. */
+  idle?: boolean;
 }) {
   const big = fit ? ringScale(size) : bigIn;
   const n = Math.max(1, block.positions.length);
@@ -58,14 +64,14 @@ export default function RotationRing({
       <View style={{ width: size, height: size, position: 'relative' }} accessibilityLabel={`${rack.name} rotation: ${list}`}>
         <View style={{ position: 'absolute', left: size / 2 - r, top: size / 2 - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: 1, borderColor: P.line }} />
         <View style={{ position: 'absolute', left: 0, right: 0, top: size / 2 - big(20) * 0.7, alignItems: 'center' }}>
-          <Text style={{ color: P.muted, fontSize: big(20) }}>{`Round ${round + 1} of ${rounds}`}</Text>
+          <Text style={{ color: P.muted, fontSize: big(20) }}>{center ?? `Round ${round + 1} of ${rounds}`}</Text>
         </View>
         {block.positions.map((p, i) => {
           const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
           const x = size / 2 + r * Math.cos(a) - node.w / 2;
           const y = size / 2 + r * Math.sin(a) - node.h / 2;
           const who = at[i];
-          const busy = who.some((u) => lifting.has(u)) && p.kind === 'exercise';
+          const busy = !idle && who.some((u) => lifting.has(u)) && p.kind === 'exercise';
           return (
             <View
               key={i}

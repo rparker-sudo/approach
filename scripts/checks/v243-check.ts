@@ -1,8 +1,12 @@
 // 2.4.3 logic checks (coachTools243): board fit, rack moves and undo.
-import { fitRackGrid, fitRings, fitStations, ringChrome, RING_GAP, RING_PAD } from '../../src/lib/boardFit';
+import { fitAll, fitRackGrid, fitRings, fitStations, ringChrome, RING_GAP, RING_PAD, SECTION_GAP, SECTION_HEADER, TILE_GAP_LIVE } from '../../src/lib/boardFit';
 import { FLAGS } from '../../src/lib/flags';
-import { readFileSync } from 'node:fs';
-const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+/* eslint-disable @typescript-eslint/no-require-imports */
+declare const require: (m: string) => unknown;
+declare const __dirname: string;
+const fs = require('fs') as { readFileSync: (p: string, e: 'utf8') => string };
+const path = require('path') as { join: (...p: string[]) => string };
+const read = (f: string) => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
 import { dropTarget, moveAthlete, swapAthletes } from '../../src/lib/rackMoves';
 import { emptyHere, presentIds, syncRacks, toggleHere } from '../../src/lib/whosHere';
 import { rotationRun, rotationState } from '../../src/lib/rotationRun';
@@ -41,7 +45,24 @@ const g6 = fitRackGrid([3, 3, 3, 3, 3, 3], 1872, 820);
 const g9 = fitRackGrid([3, 3, 3, 3, 3, 3, 3, 3, 2], 1872, 820);
 ok(!!g6 && !!g9, 'live by rack: 6 and 9 racks fit without paging at 1920×1080');
 if (g6) ok(Math.ceil(6 / g6.cols) * g6.cellH + (Math.ceil(6 / g6.cols) - 1) * 20 <= 820, 'live by rack: cells fit the height');
-ok(fitRackGrid(Array(30).fill(4), 900, 400) === null, 'live by rack: a room too big for the smallest tile pages (null)');
+// 2.4.4: never pages. Every rack fits at every size: whole cells (title + tile rows) inside the body, both directions.
+const rackFits = (counts: number[], w: number, h: number) => {
+  const g = fitRackGrid(counts, w, h);
+  if (!g) return false;
+  const rows = Math.ceil(counts.length / g.cols);
+  const maxN = Math.max(...counts);
+  const tileRows = Math.ceil(maxN / g.inner);
+  const cellNeedH = SECTION_HEADER + tileRows * g.tileH + (tileRows - 1) * TILE_GAP_LIVE;
+  const cellNeedW = g.inner * g.tileW + (g.inner - 1) * TILE_GAP_LIVE;
+  return g.cols * g.cellW + (g.cols - 1) * SECTION_GAP <= w && rows * g.cellH + (rows - 1) * SECTION_GAP <= h && cellNeedH <= g.cellH && cellNeedW <= g.cellW;
+};
+const bad2: string[] = [];
+for (const [w, h] of [[1872, 820], [1318, 540], [976, 560], [700, 380]]) for (const R of [1, 2, 4, 6, 9, 12]) for (const n of [1, 3, 5, 8]) if (!rackFits(Array(R).fill(n), w, h)) bad2.push(`${w}x${h} ${R}×${n}`);
+ok(!bad2.length, `live by rack: every rack fits with no paging (6 rack counts × 4 sizes × 4 screens)${bad2.length ? ' · ' + bad2.slice(0, 5).join(', ') : ''}`);
+ok(rackFits(Array(30).fill(4), 900, 400) && fitRackGrid(Array(30).fill(4), 900, 400)!.compact, 'live by rack: a room far too big still fits, with compact tiles');
+ok(!fitRackGrid([3, 3, 3, 3], 1872, 820)!.compact, 'live by rack: a normal room keeps full tiles');
+const fa = fitAll(40, 1318, 540);
+ok(Math.ceil(40 / Math.floor((1318 + 12) / (fa.w + 12))) * (fa.h + 12) - 12 <= 540, 'one grid: 40 athletes fit at 1366×768 with no paging');
 
 // Rack moves (drag-and-drop).
 const R = [{ name: 'Rack 1', userIds: ['a', 'b'] }, { name: 'Rack 2', userIds: ['c'] }];
@@ -96,7 +117,7 @@ ok(!!rs0 && rs0.block.group === 'A' && rs0.round === 0 && rr.rounds === 4 && rr.
 {
   const board = read('src/app/board/[teamId].tsx');
   ok(!/SessionSummary|CoachingNote|WarmupCard|CooldownCard|SessionView/.test(board), 'G-4: the board imports no SessionSummary, CoachingNote, WarmupCard, CooldownCard or SessionView');
-  ok(!/readiness|listReadiness|checked in/i.test(board.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n').replace(/Scan to check in/g, '')), 'board: no check-in data (only the "Scan to check in" code)');
+  ok(!/readiness|listReadiness|checked in/i.test(board.split('\n').filter((l: string) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n').replace(/Scan to check in/g, '')), 'board: no check-in data (only the "Scan to check in" code)');
 }
 // Data: the only new server pieces are migration 015 (a policy) and 016 (rack_clocks, no user id).
 {

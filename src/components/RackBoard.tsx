@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Animated, PanResponder, Platform, Pressable, View, type GestureResponderHandlers } from 'react-native';
+import { PanResponder, Platform, Pressable, View, type GestureResponderHandlers } from 'react-native';
 import { LEVEL_NAME } from '../lib/athlete';
 import type { Member } from '../lib/backend';
 import { dropTarget, moveAthlete, swapAthletes, type RackDraft, type Rect } from '../lib/rackMoves';
@@ -43,6 +43,9 @@ export default function RackBoard({
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null); // 'col:<i>' | 'col:u' | 'chip:<id>'
   const [editing, setEditing] = useState<number | null>(null);
+  // 2.4.4: the floating copy of the dragged name. It follows the pointer at the spot it was grabbed (offX/offY) and sits
+  // above every rack: absolute inside this board at the pointer's window position minus the board's window origin.
+  const [ghost, setGhost] = useState<{ userId: string; x: number; y: number; offX: number; offY: number; w: number; h: number; ox: number; oy: number } | null>(null);
   // Layout bookkeeping for hit-testing drops (mutable; never read to render).
   const [bag] = useState(
     () =>
@@ -50,6 +53,7 @@ export default function RackBoard({
         cols: new Map<string, Measurable | null>(),
         chips: new Map<string, Measurable | null>(),
         rects: { cols: [] as { index: number | null; rect: Rect }[], chips: [] as { userId: string; rect: Rect }[] },
+        root: null as Measurable | null,
       }),
   );
   const geo = bag.v;
@@ -76,6 +80,14 @@ export default function RackBoard({
     geo.cols.forEach((v, k) => measure(v, (rect) => cols.push({ index: k === 'u' ? null : Number(k), rect })));
     geo.chips.forEach((v, k) => measure(v, (rect) => chips.push({ userId: k, rect })));
     bag.patch({ rects: { cols, chips } });
+  };
+
+  /** Web: the board's top-left in window coordinates, right now. Native: null (measured async). */
+  const rootOrigin = () => {
+    const el = geo.root as unknown as { getBoundingClientRect?: () => DOMRect } | null;
+    if (!el?.getBoundingClientRect) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top };
   };
 
   const commit = (userId: string, t: ReturnType<typeof dropTarget>) => {
@@ -165,13 +177,22 @@ export default function RackBoard({
               const k = a.slice(5);
               commit(u, { kind: 'move', index: k === 'u' ? null : Number(k) });
             }}
-            onDragStart={() => {
+            onDragStart={(x, y) => {
               measureAll();
               setMoving(null);
               setDragging(u);
+              const r = geo.rects.chips.find((c) => c.userId === u)?.rect;
+              const start = { userId: u, x, y, offX: r ? x - r.x : 24, offY: r ? y - r.y : 22, w: r?.w ?? 220, h: r?.h ?? 52, ox: 0, oy: 0 };
+              // The ghost is absolute inside this board: subtract the board's own window origin (web: read now; native: measured).
+              const o = rootOrigin();
+              setGhost(o ? { ...start, ox: o.x, oy: o.y } : start);
+              if (!o) geo.root?.measureInWindow((ox, oy) => setGhost((gh) => (gh ? { ...gh, ox, oy } : gh)));
               tick();
             }}
             onDragMove={(x, y) => {
+              // Web: re-read the origin each move, so scrolling mid-drag keeps the name under the pointer.
+              const o = rootOrigin();
+              setGhost((gh) => (gh ? { ...gh, x, y, ...(o ? { ox: o.x, oy: o.y } : null) } : gh));
               const t = dropTarget({ x, y }, geo.rects.cols, geo.rects.chips, u);
               setOver(t ? (t.kind === 'swap' ? `chip:${t.userId}` : `col:${t.index == null ? 'u' : t.index}`) : null);
             }}
@@ -179,6 +200,7 @@ export default function RackBoard({
               const t = dropTarget({ x, y }, geo.rects.cols, geo.rects.chips, u);
               setDragging(null);
               setOver(null);
+              setGhost(null);
               commit(u, t);
             }}
           />
@@ -200,16 +222,73 @@ export default function RackBoard({
     );
   };
 
+  const gm = ghost ? member(ghost.userId) : null;
   return (
-    <View style={{ gap: 8 }}>
+    <View
+      ref={((v: Measurable | null) => bag.patch({ root: v })) as never}
+      style={{ gap: 8, ...(ghost && Platform.OS === 'web' ? ({ userSelect: 'none', cursor: 'grabbing' } as object) : null) }}
+    >
       <Text style={{ fontSize: 13, color: colors.muted }}>
         {Platform.OS === 'web'
           ? `Drag ${aWord} to another rack, or onto someone to swap. Or tap a name, then a rack.`
           : `Press and hold ${aWord}, then drag to another rack or onto someone to swap. Or tap a name, then a rack.`}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {unassigned.length || moving || dragging ? column(null, unassigned) : null}
+        {/* 2.4.4: Unassigned is always there, so nothing shifts when a drag starts. */}
+        {column(null, unassigned)}
         {racks.map((r, i) => column(i, r.userIds))}
+      </View>
+      {ghost ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: ghost.x - ghost.offX - ghost.ox,
+            top: ghost.y - ghost.offY - ghost.oy,
+            width: ghost.w,
+            zIndex: 9999,
+            elevation: 12,
+            shadowColor: '#000',
+            shadowOpacity: 0.35,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 6 },
+            transform: [{ scale: 1.04 }, { rotate: '-1.5deg' }],
+          }}
+        >
+          <ChipFace name={nameOf(ghost.userId)} level={gm?.level ? LEVEL_NAME[gm.level] : null} position={gm?.position ?? null} selected highlight />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** What a chip looks like (the chip itself and the floating copy while dragging). */
+function ChipFace({ name, level, position, selected, highlight }: { name: string; level: string | null; position: string | null; selected: boolean; highlight: boolean }) {
+  return (
+    <View
+      style={{
+        minHeight: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 10,
+        borderWidth: selected || highlight ? 2 : 1,
+        borderColor: selected || highlight ? colors.ink : colors.line,
+        backgroundColor: colors.raised,
+      }}
+    >
+      <Text style={{ color: colors.faint, fontSize: 14 }}>⠿</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 15, fontWeight: selected ? '700' : '500' }} numberOfLines={1}>
+          {name}
+        </Text>
+        {level || position ? (
+          <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
+            {[level, position].filter(Boolean).join(' · ')}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -242,11 +321,10 @@ function Chip({
   onTap: () => void;
   actions: { name: string; label: string }[];
   onAction: (name: string) => void;
-  onDragStart: () => void;
+  onDragStart: (x: number, y: number) => void;
   onDragMove: (x: number, y: number) => void;
   onDragEnd: (x: number, y: number) => void;
 }) {
-  const [pan] = useState(() => new Animated.ValueXY());
   const web = Platform.OS === 'web';
   // Gesture state (mutable; never read to render). `armed`: native long press; `active`: a drag is on.
   const [sb] = useState(() => new Bag({ armed: false, active: false, cb: { onDragStart, onDragMove, onDragEnd } }));
@@ -256,22 +334,16 @@ function Chip({
   });
   const [responder] = useState(() => {
     const want = (g: { dx: number; dy: number }) => (web ? Math.abs(g.dx) + Math.abs(g.dy) > 6 : st.armed);
-    const stop = () => {
-      sb.patch({ active: false, armed: false });
-      pan.setValue({ x: 0, y: 0 });
-    };
+    const stop = () => sb.patch({ active: false, armed: false });
     return PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, g) => want(g),
       onMoveShouldSetPanResponderCapture: (_, g) => want(g),
-      onPanResponderGrant: () => {
+      onPanResponderGrant: (_, g) => {
         sb.patch({ active: true });
-        st.cb.onDragStart();
+        st.cb.onDragStart(g.x0, g.y0);
       },
-      onPanResponderMove: (_, g) => {
-        pan.setValue({ x: g.dx, y: g.dy });
-        st.cb.onDragMove(g.moveX, g.moveY);
-      },
+      onPanResponderMove: (_, g) => st.cb.onDragMove(g.moveX, g.moveY),
       onPanResponderRelease: (_, g) => {
         stop();
         st.cb.onDragEnd(g.moveX, g.moveY);
@@ -299,10 +371,9 @@ function Chip({
           if (Math.abs(dx) + Math.abs(dy) <= 6) return;
           dragging = true;
           sb.patch({ active: true });
-          st.cb.onDragStart();
+          st.cb.onDragStart(x0, y0);
         }
         m.preventDefault();
-        pan.setValue({ x: dx, y: dy });
         st.cb.onDragMove(m.clientX, m.clientY);
       };
       const up = (u: PointerEvent) => {
@@ -310,7 +381,6 @@ function Chip({
         window.removeEventListener('pointerup', up);
         window.removeEventListener('pointercancel', up);
         if (!dragging) return;
-        pan.setValue({ x: 0, y: 0 });
         st.cb.onDragEnd(u.type === 'pointercancel' ? -1 : u.clientX, u.type === 'pointercancel' ? -1 : u.clientY);
         // Let the click that follows a drag pass without selecting the chip.
         setTimeout(() => sb.patch({ active: false }), 0);
@@ -322,13 +392,12 @@ function Chip({
   };
   const handlers = (web ? webHandlers : responder.panHandlers) as GestureResponderHandlers;
   return (
-    <Animated.View
+    <View
       ref={setRef as never}
       {...handlers}
       style={{
-        transform: pan.getTranslateTransform(),
-        zIndex: dragging ? 10 : 0,
-        opacity: dragging ? 0.92 : 1,
+        // The original stays put, faded, while its floating copy follows the pointer.
+        opacity: dragging ? 0.3 : 1,
         ...(web ? ({ cursor: dragging ? 'grabbing' : 'grab', userSelect: 'none', touchAction: 'none' } as object) : null),
       }}
       testID={`rack-chip-${userId}`}
@@ -348,31 +417,9 @@ function Chip({
           }
         }}
         delayLongPress={250}
-        style={{
-          minHeight: 44,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          paddingHorizontal: 10,
-          paddingVertical: 6,
-          borderRadius: 10,
-          borderWidth: selected || hot ? 2 : 1,
-          borderColor: selected || hot ? colors.ink : colors.line,
-          backgroundColor: colors.raised,
-        }}
       >
-        <Text style={{ color: colors.faint, fontSize: 14 }}>⠿</Text>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 15, fontWeight: selected ? '700' : '500' }} numberOfLines={1}>
-            {name}
-          </Text>
-          {level || position ? (
-            <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
-              {[level, position].filter(Boolean).join(' · ')}
-            </Text>
-          ) : null}
-        </View>
+        <ChipFace name={name} level={level} position={position} selected={selected} highlight={hot} />
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }

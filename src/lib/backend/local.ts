@@ -922,6 +922,12 @@ export const localBackend: Backend = {
     return run;
   },
 
+  async listRackClocks(teamId, day) {
+    const db = await load();
+    if (!isCoach(db, teamId, db.sessionUserId)) return [];
+    return (db.rackClocks ?? []).filter((r) => r.teamId === teamId && r.day === day);
+  },
+
   async saveMyRackClock(run, onlyIfAbsent) {
     const { db, user } = await me();
     const k = rackOrderOf(db, run.teamId, user.id);

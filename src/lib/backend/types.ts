@@ -416,6 +416,8 @@ export interface Backend {
   clearStationRun(teamId: string, day: string): Promise<void>;
   /** 2.4.3 rack clock (migration 016): the caller's rack's shared clock today (null when none or not on a rack). */
   getMyRackClock(teamId: string, day: string): Promise<StationRun | null>;
+  /** 2.4.4 board (coach): every rack's own clock today, by rack position (sort order). */
+  listRackClocks(teamId: string, day: string): Promise<(StationRun & { rackOrder: number })[]>;
   /** Start or change the caller's rack clock. onlyIfAbsent: start it only if the rack has none today. */
   saveMyRackClock(run: StationRun, onlyIfAbsent: boolean): Promise<void>;
   /** 2.4.3 Reset workout (coach): clears the team's live-board rows for the day. Logged sets are untouched. */

@@ -4,6 +4,17 @@ Version numbers: whole numbers (1.0, 2.0) for big changes, decimals (1.1, 1.2) f
 The number is in `app.json` (`expo.version`, written as 1.1.0 for 1.1) and shows in the app under Settings.
 Each version has a matching GitHub tag (`v1.0`, `v1.1`, …) and download (`approach-1.0.zip`).
 
+## 2.4.3 — Coach tools (approved for deploy December 1, 2026)
+Founder requests (no planning spec), branch `v2.4.3`. **Migrations `015` and `016`** (run in order after 013; each safe to re-run). Report: `reports/v2.4.3-acceptance.md` (includes the founder overrides for Product and Legal).
+- **The coach board fits the room.** Rack rings, station cards and the live view by rack size to the screen so every rack shows at once. The clock line says "Block 1 of 3" and "Up next: Block B".
+- **Reset workout.** One button on the Team screen stops today's rotation or stations, the racks' clocks and today's live board. Logged sets stay.
+- **Today's workout from home.** Each team card shows today's session with "View workout": the warm-up, every exercise and the cooldown.
+- **Drag-and-drop racks.** Racks are side-by-side columns; drag an athlete to move them or onto a teammate to swap. Each move saves, with Undo.
+- **Start workout.** Who's here fills in from today's check-ins (everyone starts not here; the coach can mark anyone here or not here), racks build from who's here, late arrivals join the smallest rack, then start. The board shows a "Scan to check in" code before the workout. Who's here stays on the coach's device.
+- **Start the next block now.** The coach can move the whole room to the next block; phones jump to the start of it.
+- **A clock on every phone in a rack rotation.** Each rack shares one clock, started by the first athlete to open the workout; the coach's clock takes over whenever it runs.
+- Off switch: `coachTools243` in `src/lib/flags.ts`. Checks: `scripts/checks/v243-check.ts`.
+
 ## 2.4.2 — Program planner v3 (approved for deploy November 20, 2026)
 Built from `docs/specs/v2.4.2.md` v1.1 on branch `v2.4.2`, Parts A–D (Part E, day-of racks, waits on Legal). **No migration.** Report: `reports/v2.4.2-acceptance.md`.
 - **Programs have a length.** The coach sets a start and an end date (or a number of weeks) and what happens at the end: Season starts, Testing day, Break or Nothing special. Approach Strength plans backward from the end: blocks by length, deloads, a taper into the season, phases from the team's own calendar, and breaks that re-flow the plan to the same end date. The plan shows one row per week with deloads, the taper and suggested testing days, and a one-line summary. When a program ends, the coach gets "Build the next one?"; programs saved earlier keep their rolling 4-week blocks.

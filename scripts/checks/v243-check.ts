@@ -2,6 +2,8 @@
 import { fitRackGrid, fitRings, fitStations, ringChrome, RING_GAP, RING_PAD } from '../../src/lib/boardFit';
 import { FLAGS } from '../../src/lib/flags';
 import { dropTarget, moveAthlete, swapAthletes } from '../../src/lib/rackMoves';
+import { emptyHere, presentIds, syncRacks, toggleHere } from '../../src/lib/whosHere';
+import { rotationRun, rotationState } from '../../src/lib/rotationRun';
 let f = 0; const ok = (c: boolean, m: string) => { console.log(c ? 'pass' : 'FAIL', m); if (!c) f++; };
 
 ok(FLAGS.coachTools243 === true, 'flag coachTools243 is on');
@@ -55,5 +57,25 @@ const d1 = dropTarget({ x: 150, y: 60 }, cols, chips, 'c');
 const d2 = dropTarget({ x: 150, y: 200 }, cols, chips, 'c');
 const d3 = dropTarget({ x: 150, y: 60 }, cols, chips, 'a');
 ok(d1?.kind === 'swap' && d2?.kind === 'move' && d2.index === 0 && d3?.kind === 'move' && dropTarget({ x: 500, y: 5 }, cols, chips, 'c') === null, 'drop: on a chip swaps, on a column moves, on itself moves, outside does nothing');
+
+// Who's here (founder override): absent by default, check-in or the coach marks here; coach can mark not here.
+const roster = ['a', 'b', 'c', 'd'];
+let H = emptyHere('2026-12-01');
+ok(presentIds(roster, new Set(), H).size === 0, "who's here: everyone starts not here");
+ok([...presentIds(roster, new Set(['a', 'b']), H)].sort().join() === 'a,b', "who's here: today's check-in marks an athlete here");
+H = toggleHere(H, 'c', true);
+ok([...presentIds(roster, new Set(['a', 'b']), H)].sort().join() === 'a,b,c', "who's here: the coach adds a late arrival");
+H = toggleHere(H, 'a', false);
+ok([...presentIds(roster, new Set(['a', 'b']), H)].sort().join() === 'b,c', "who's here: the coach marks a checked-in athlete not here");
+const racks2 = [{ name: 'Rack 1', userIds: ['b'] }, { name: 'Rack 2', userIds: ['c', 'a'] }];
+const sy = syncRacks(racks2, new Set(['b', 'c', 'd']));
+ok(!!sy && sy.removed.join() === 'a' && sy.added.length === 1 && sy.added[0].userId === 'd' && sy.racks.every((r) => r.userIds.length === 1 || r.userIds.length === 2) && sy.racks.flatMap((r) => r.userIds).sort().join() === 'b,c,d', 'racks follow who\'s here: late arrival joins the smallest rack, not-here comes off');
+ok(syncRacks([{ name: 'R', userIds: ['b'] }], new Set(['b'])) === null, 'racks unchanged when who\'s here matches');
+
+// Rack clock: the same run shape as the coach's clock (rotationRun / rotationState).
+const sess = { id: 's1', name: 'Day 1', focus: '', exercises: [], format: 'rack_rotation', rotation: [{ group: 'A', positions: [{ kind: 'exercise', exerciseId: 'x' }, { kind: 'exercise', exerciseId: 'y' }], rounds: 2, rotationSec: 90 }] } as never;
+const rr = rotationRun('t', '2026-12-01', sess, (sess as { rotation: never[] }).rotation[0], 0);
+const rs0 = rotationState(rr, sess, 1000);
+ok(!!rs0 && rs0.block.group === 'A' && rs0.round === 0 && rr.rounds === 4 && rr.stationSec === 90, 'rack clock: block A, 2 positions × 2 rounds = 4 rotations of 90 s');
 
 if (f) process.exitCode = 1;

@@ -77,6 +77,8 @@ type DB = {
   racks?: (Rack & { teamId: string })[];
   /** v2.2 pass 3: shared station timers. */
   stationRuns?: StationRun[];
+  /** 2.4.3 rack clocks (demo): one per team, day and rack position. */
+  rackClocks?: (StationRun & { rackOrder: number })[];
   /** v2.2: userId → the team whose lift program they follow (same as profiles.lift_program_team_id). */
   liftProgram?: Record<string, string | null>;
   programs: TeamProgram[];
@@ -286,6 +288,13 @@ function programVisible(db: DB, viewerId: string | null, p: TeamProgram) {
   const m = db.members.find((x) => x.teamId === p.teamId && x.userId === viewerId);
   if (!m) return false;
   return p.groupKey === 'all' || (!!m.groupId && p.groupKey === m.groupId) || clientOf(p.groupKey) === viewerId;
+}
+
+/** 2.4.3: the athlete's rack position (sort order) on a team, as the server's my_rack_order. */
+function rackOrderOf(db: DB, teamId: string, userId: string): number | null {
+  const racks = (db.racks ?? []).filter((r) => r.teamId === teamId).sort((a, b) => a.sortOrder - b.sortOrder);
+  const r = racks.find((x) => x.userIds.includes(userId));
+  return r ? r.sortOrder : null;
 }
 
 function coachOf(db: DB, teamId: string, userId: string) {
@@ -899,6 +908,28 @@ export const localBackend: Backend = {
     const { db, user } = await me();
     coachOf(db, teamId, user.id);
     db.stationRuns = (db.stationRuns ?? []).filter((r) => !(r.teamId === teamId && r.day === day));
+    db.rackClocks = (db.rackClocks ?? []).filter((r) => !(r.teamId === teamId && r.day === day));
+    await save(db);
+  },
+
+  async getMyRackClock(teamId, day) {
+    const { db, user } = await me();
+    const k = rackOrderOf(db, teamId, user.id);
+    if (k == null) return null;
+    const c = (db.rackClocks ?? []).find((r) => r.teamId === teamId && r.day === day && r.rackOrder === k);
+    if (!c) return null;
+    const { rackOrder: _k, ...run } = c;
+    return run;
+  },
+
+  async saveMyRackClock(run, onlyIfAbsent) {
+    const { db, user } = await me();
+    const k = rackOrderOf(db, run.teamId, user.id);
+    if (k == null) throw new BackendError('You are not on a rack.');
+    const list = db.rackClocks ?? [];
+    const has = list.some((r) => r.teamId === run.teamId && r.day === run.day && r.rackOrder === k);
+    if (has && onlyIfAbsent) return;
+    db.rackClocks = [...list.filter((r) => !(r.teamId === run.teamId && r.day === run.day && r.rackOrder === k)), { ...run, rackOrder: k }];
     await save(db);
   },
 

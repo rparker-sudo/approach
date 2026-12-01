@@ -968,6 +968,33 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     async clearStationRun(teamId, day) {
       const { error } = await sb.from('station_runs').delete().eq('team_id', teamId).eq('day', day);
       if (error) fail(error);
+      // 2.4.3 migration 016: the racks' own clocks reset too.
+      const r = await sb.from('rack_clocks').delete().eq('team_id', teamId).eq('day', day);
+      if (r.error && !isMissing(r.error)) fail(r.error);
+    },
+
+    async getMyRackClock(teamId, day) {
+      const { data, error } = await sb.rpc('my_rack_clock', { t: teamId, d: day });
+      if (isMissing(error)) return null;
+      if (error) fail(error);
+      const r = (data as { session_id: string; round: number; rounds: number; station_sec: number; rotate_at: string; ended_at: string | null }[])[0];
+      return r ? { teamId, day, sessionId: r.session_id, round: r.round, rounds: r.rounds, stationSec: r.station_sec, transitionSec: 0, rotateAt: r.rotate_at, endedAt: r.ended_at } : null;
+    },
+
+    async saveMyRackClock(run, onlyIfAbsent) {
+      const { error } = await sb.rpc('save_my_rack_clock', {
+        t: run.teamId,
+        d: run.day,
+        s: run.sessionId,
+        r: run.round,
+        n: run.rounds,
+        sec: run.stationSec,
+        at: run.rotateAt,
+        ended: run.endedAt ?? null,
+        only_if_absent: onlyIfAbsent,
+      });
+      if (isMissing(error)) return;
+      if (error) fail(error);
     },
 
     async clearLiveProgress(teamId, day) {

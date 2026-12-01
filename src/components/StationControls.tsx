@@ -226,6 +226,24 @@ function RotationControls({ teamId, day, session, run, now, busy, onSave }: { te
           />
           <Button small kind="secondary" title="+15 s" disabled={busy} onPress={() => onSave({ ...run!, rotateAt: new Date(new Date(run!.rotateAt).getTime() + 15000).toISOString() })} />
           <Button small kind="ghost" title="End block" disabled={busy} onPress={() => onSave({ ...run!, endedAt: new Date().toISOString() })} />
+          {/* 2.4.3 founder request: move the whole room on, even if some athletes are behind. Phones jump to the new block. */}
+          {FLAGS.coachTools243 && blocks[blocks.findIndex((b) => b.group === st.block.group) + 1] ? (() => {
+            const nb = blocks[blocks.findIndex((b) => b.group === st.block.group) + 1];
+            return (
+              <Button
+                small
+                kind="secondary"
+                title={`Start block ${nb.group} now`}
+                disabled={busy}
+                onPress={() =>
+                  showAlert(`Start block ${nb.group} now?`, `Everyone moves to the start of block ${nb.group}, even if they haven't finished block ${st.block.group}.`, [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: `Start block ${nb.group}`, onPress: () => void onSave(rotationRun(teamId, day, session, nb, Date.now())) },
+                  ])
+                }
+              />
+            );
+          })() : null}
         </Row>
       </View>
     </Banner>

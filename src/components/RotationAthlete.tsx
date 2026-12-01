@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { backend } from '../lib/backend';
 import type { MyRack } from '../lib/backend/types';
@@ -7,12 +8,12 @@ import { getExercise } from '../lib/exercises';
 import { FLAGS } from '../lib/flags';
 import type { ResolvedExercise } from '../lib/resolve';
 import { positionAt, positionName, SPOT_LABEL, startPosition } from '../lib/rotation';
-import { rotationState, type RotationNow } from '../lib/rotationRun';
+import { rotationRun, rotationState, type RotationNow } from '../lib/rotationRun';
 import { CoachingNote } from './Coaching';
 import { isGeneratedLine, noteLines } from '../lib/coaching';
 import type { StationRun } from '../lib/stations';
 import type { RotationBlock, Session } from '../lib/types';
-import { Card, colors, Text } from './ui';
+import { Button, Card, colors, Row, Text } from './ui';
 
 /** The athlete's own version of a position (their rung of the written exercise). */
 export function myPositionName(block: RotationBlock, i: number, exercises: ResolvedExercise[]): string {
@@ -23,17 +24,52 @@ export function myPositionName(block: RotationBlock, i: number, exercises: Resol
   return positionName(p, mine ? getExercise(mine.exerciseId).name : undefined);
 }
 
-/** Live: my rack, the shared run, and the clock (polls every 5 s; the countdown runs locally from rotate_at). */
-export function useRotation(teamId: string | undefined, session: Session | undefined): { rack: MyRack | null; run: StationRun | null; now: number; state: RotationNow | null } {
+/**
+ * Live: my rack, the shared run, and the clock (polls every 5 s; the countdown runs locally from rotate_at).
+ * 2.4.3 (coachTools243, founder request): every rack rotation workout has a clock on the phone. The coach's clock wins
+ * while it runs for this session; otherwise the athlete's own clock (device only, per session and day) runs the same
+ * blocks from their rack's start position. `autoStart` starts block A's own clock when the workout opens and no coach
+ * clock is running.
+ */
+export type Rotation = {
+  rack: MyRack | null;
+  run: StationRun | null;
+  now: number;
+  /** The clock in use: the coach's when it runs for this session, else the athlete's own. */
+  state: RotationNow | null;
+  source: 'coach' | 'mine' | null;
+  /** Own clock: the next block to start (null when all blocks are done or the coach's clock is in charge). */
+  nextBlock: RotationBlock | null;
+  startMine: (block: RotationBlock, onlyIfAbsent?: boolean) => void;
+  stopMine: () => void;
+  addMine: (sec: number) => void;
+};
+
+export function useRotation(teamId: string | undefined, session: Session | undefined, opts: { autoStart?: boolean } = {}): Rotation {
   const [rack, setRack] = useState<MyRack | null>(null);
+  const [rackLoaded, setRackLoaded] = useState(false);
   const [run, setRun] = useState<StationRun | null>(null);
+  // The fallback clock: the rack's shared clock (server, migration 016) for athletes on a rack; a device-only clock
+  // for athletes who aren't on one.
+  const [mine, setMine] = useState<StationRun | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const on = FLAGS.rackRotation && !!teamId && session?.format === 'rack_rotation';
+  const own = on && FLAGS.coachTools243;
+  const day = dateKey(today());
+  const key = session ? `approach/my-rotation/v1/${session.id}/${day}` : '';
   useEffect(() => {
     if (!on || !teamId) return;
     let alive = true;
     const poll = () => backend.getStationRun(teamId, dateKey(today())).then((r) => alive && setRun(r)).catch(() => {});
-    backend.myRack(teamId).then((r) => alive && setRack(r)).catch(() => {});
+    backend
+      .myRack(teamId)
+      .then((r) => {
+        if (!alive) return;
+        setRack(r);
+        setRackLoaded(true);
+      })
+      .catch(() => alive && setRackLoaded(true));
     poll();
     const p = setInterval(poll, 5000);
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -43,8 +79,108 @@ export function useRotation(teamId: string | undefined, session: Session | undef
       clearInterval(t);
     };
   }, [on, teamId]);
-  const state = on && session && run && run.sessionId.startsWith(`${session.id}#`) ? rotationState(run, session, now) : null;
-  return { rack, run, now, state };
+  // The fallback clock: the rack's shared clock, or (not on a rack) the device-only clock.
+  useEffect(() => {
+    if (!own || !key || !rackLoaded) return;
+    let alive = true;
+    if (rack) {
+      // On a rack: the rack's shared clock (polled like the coach's).
+      const poll = () =>
+        backend
+          .getMyRackClock(teamId!, day)
+          .then((r) => {
+            if (!alive) return;
+            setMine(r);
+            setLoaded(true);
+          })
+          .catch(() => alive && setLoaded(true));
+      poll();
+      const p = setInterval(poll, 5000);
+      return () => {
+        alive = false;
+        clearInterval(p);
+      };
+    } else {
+      AsyncStorage.getItem(key)
+        .then((v) => {
+          if (!alive) return;
+          setMine(v ? (JSON.parse(v) as StationRun) : null);
+          setLoaded(true);
+        })
+        .catch(() => alive && setLoaded(true));
+    }
+    return () => {
+      alive = false;
+    };
+  }, [own, key, rack, rackLoaded, teamId, day]);
+  const saveMine = useCallback(
+    (r: StationRun, onlyIfAbsent = false) => {
+      if (rack && teamId) {
+        if (!onlyIfAbsent) setMine(r);
+        backend
+          .saveMyRackClock({ ...r, teamId }, onlyIfAbsent)
+          .then(() => backend.getMyRackClock(teamId, day))
+          .then((x) => x && setMine(x))
+          .catch(() => {});
+        return;
+      }
+      setMine(r);
+      if (key) AsyncStorage.setItem(key, JSON.stringify(r)).catch(() => {});
+    },
+    [key, rack, teamId, day],
+  );
+  const coachState = on && session && run && run.sessionId.startsWith(`${session.id}#`) ? rotationState(run, session, now) : null;
+  const mineState = own && session && mine && mine.sessionId.startsWith(`${session.id}#`) ? rotationState(mine, session, now) : null;
+  // The coach's clock supersedes the rack's clock whenever it runs.
+  const coachLive = !!coachState && (!coachState.done || !own);
+  const state = coachLive ? coachState : mineState ?? coachState;
+  const source = coachLive ? 'coach' : mineState ? 'mine' : coachState ? 'coach' : null;
+  const blocks = session?.rotation ?? [];
+  const after = (g: string) => blocks[blocks.findIndex((b) => b.group === g) + 1] ?? null;
+  const nextBlock = !own || coachLive ? null : mineState ? (mineState.done ? after(mineState.block.group) : null) : coachState ? after(coachState.block.group) : blocks[0] ?? null;
+  const startMine = useCallback((block: RotationBlock, onlyIfAbsent = false) => session && saveMine(rotationRun(teamId ?? '', day, session, block, Date.now()), onlyIfAbsent), [session, day, saveMine, teamId]);
+  const stopMine = useCallback(() => mine && saveMine({ ...mine, endedAt: new Date().toISOString() }), [mine, saveMine]);
+  const addMine = useCallback((sec: number) => mine && saveMine({ ...mine, rotateAt: new Date(new Date(mine.rotateAt).getTime() + sec * 1000).toISOString() }), [mine, saveMine]);
+  // Starting the workout starts block A's clock for the rack (the first athlete on the rack starts it for everyone) when
+  // the coach hasn't started one.
+  useEffect(() => {
+    if (!opts.autoStart || !own || !loaded || mine || (run && !run.endedAt) || !session?.rotation?.length) return;
+    const id = setTimeout(() => startMine(session.rotation![0], true), 0);
+    return () => clearTimeout(id);
+  }, [opts.autoStart, own, loaded, mine, run, session, startMine]);
+  return { rack, run, now, state, source, nextBlock, startMine, stopMine, addMine };
+}
+
+/**
+ * 2.4.3: the phone's rotation clock for every rack rotation workout: the position card (on a rack) or the clock alone
+ * (not on a rack), with own-clock controls when the coach's clock isn't running.
+ */
+export function RotationClock({ rot, exercises }: { rot: Rotation; exercises: ResolvedExercise[] }) {
+  if (!FLAGS.coachTools243) return <RotationNowCard rack={rot.rack} state={rot.state} exercises={exercises} />;
+  const st = rot.state;
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const live = st && !st.done;
+  return (
+    <Card style={{ gap: 8 }}>
+      <Text style={{ fontSize: 13, color: colors.muted }}>{rot.source === 'coach' && live ? "Coach's clock" : live ? (rot.rack ? `${rot.rack.rackName}'s clock` : 'Your clock') : 'Rotation clock'}</Text>
+      {live && rot.rack ? <RotationNowCard rack={rot.rack} state={st} exercises={exercises} /> : null}
+      {live && !rot.rack ? (
+        <>
+          <Text style={{ fontSize: 13, color: colors.muted }}>{`${st.block.group} · Round ${st.round + 1} of ${st.block.rounds} · You're not on a rack: follow the standard order.`}</Text>
+          <Text accessibilityLiveRegion="polite" style={{ fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{`Rotate in ${clock(st.secondsLeft)}`}</Text>
+        </>
+      ) : null}
+      {!live && st?.done ? <Text style={{ fontSize: 14 }}>{`Block ${st.block.group} done.`}</Text> : null}
+      {rot.source !== 'coach' || !live ? (
+        <Row style={{ gap: 8, flexWrap: 'wrap' }}>
+          {live && rot.source === 'mine' ? <Button small kind="secondary" title="+15 s" onPress={() => rot.addMine(15)} /> : null}
+          {live && rot.source === 'mine' ? <Button small kind="ghost" title="End block" onPress={rot.stopMine} /> : null}
+          {rot.nextBlock ? <Button small title={`Start block ${rot.nextBlock.group} clock`} onPress={() => rot.startMine(rot.nextBlock!)} /> : null}
+        </Row>
+      ) : null}
+      {!live && !rot.nextBlock && st?.done ? <Text style={{ fontSize: 13, color: colors.muted }}>Rotation finished.</Text> : null}
+    </Card>
+  );
 }
 
 /** F54 Today card: "Rack 2 · Rack rotation" and one start line per block. */

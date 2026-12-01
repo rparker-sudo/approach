@@ -28,7 +28,7 @@ import { estimateStrength, uid } from '../lib/util';
 import { goBack } from '../lib/nav';
 import { INTENSITY_LABEL, LEGAL, TALK_TEST, weekIndex } from '../lib/general';
 import WarmupCard from '../components/WarmupCard';
-import { RotationNowCard, RotationToday, useRotation } from '../components/RotationAthlete';
+import { RotationClock, RotationToday, useRotation } from '../components/RotationAthlete';
 import { blockMinutes, positionAt } from '../lib/rotation';
 import { CoachingNote, CooldownCard, SessionSummary } from '../components/Coaching';
 import { cooldownMinutes, rotationHeader, standardHeader } from '../lib/coaching';
@@ -97,7 +97,7 @@ export default function Workout() {
   const [rackIndex, setRackIndex] = useState<number | null>(null);
   const stationsOn = session?.format === 'stations' && !!program?.teamId && !isRecovery && (session?.stations?.length ?? 0) > 0;
   // 2.4.0 rack rotation (F54): my rack order and the room's clock.
-  const rot = useRotation(isRecovery ? undefined : program?.teamId, session);
+  const rot = useRotation(isRecovery ? undefined : program?.teamId, session, { autoStart: true });
   useEffect(() => {
     if (!stationsOn || !program?.teamId) return;
     let alive = true;
@@ -178,6 +178,24 @@ export default function Workout() {
   const [now, setNow] = useState(() => Date.now());
   const [summary, setSummary] = useState<Summary | null>(null);
   const loaded = useRef(false);
+  // 2.4.3: when the clock moves to a new block (the coach's "Start block X now", or the rack's clock), the phone jumps to
+  // this athlete's start position in that block, even if the last block isn't finished.
+  const blockKey = rot.state && !rot.state.done ? `${rot.source}:${rot.state.block.group}` : '';
+  const lastBlock = useRef<string | null>(null);
+  useEffect(() => {
+    if (!FLAGS.coachTools243 || !blockKey || !rot.state) return;
+    const prevKey = lastBlock.current;
+    lastBlock.current = blockKey;
+    if (prevKey === null || prevKey.split(':')[1] === rot.state.block.group) return; // first sight, or same block
+    const b = rot.state.block;
+    const p = b.positions[positionAt(rot.rack?.myIndex ?? 0, rot.state.tick, b)];
+    let k = p?.kind === 'exercise' ? plan.findIndex((e) => e.group === b.group && (e.teamExerciseId ?? e.exerciseId) === p.exerciseId) : -1;
+    if (k < 0) k = plan.findIndex((e) => e.group === b.group);
+    // The block change comes from the room's clock (a server row), an external system.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (k >= 0) setDraft((d) => (d ? { ...d, index: k } : d));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blockKey]);
 
   // Load an in-progress draft (closing the app mid-workout keeps your sets).
   useEffect(() => {
@@ -605,7 +623,7 @@ export default function Workout() {
         : null}
       {isRecovery ? <Note>{RECOVERY_NOTE}</Note> : null}
       {session.format === 'rack_rotation' && !rot.state ? <RotationToday session={session} rack={rot.rack} exercises={plan} /> : null}
-      <RotationNowCard rack={rot.rack} state={rot.state} exercises={plan} />
+      <RotationClock rot={rot} exercises={plan} />
       {rot.state && !rot.state.done && mode === 'focus' && rot.rack ? (() => {
         const b = rot.state.block;
         const pos = positionAt(rot.rack.myIndex ?? 0, rot.state.tick, b);

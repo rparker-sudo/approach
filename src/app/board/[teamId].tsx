@@ -13,6 +13,8 @@ import { FLAGS } from '../../lib/flags';
 import { rotationState } from '../../lib/rotationRun';
 import RotationRing from '../../components/RotationRing';
 import { CARD_GAP, fitRackGrid, fitRings, fitStations, RING_GAP } from '../../lib/boardFit';
+import QRCode from '../../components/QRCode';
+import { APP_URL } from '../../lib/links';
 import { runState, stationFor, StationRun } from '../../lib/stations';
 import { BATTERY_LABEL } from '../../lib/testing';
 import { ALL, useTeams } from '../../lib/team';
@@ -320,6 +322,18 @@ function Board({ teamId }: { teamId: string }) {
   const ringFit = fitRings(sortedRacks.length, grid.w, grid.h - ringClockH);
   const stMaxTiles = Math.max(1, ...sortedRacks.map((rk) => all.filter((x) => rk.userIds.includes(x.member.userId)).length));
   const stFit = fitStations(stList.length, stMaxTiles, grid.w, grid.h, big(32) * 1.3 + big(24) * 1.3 + 12);
+  // 2.4.3: the clock line says what comes next (board-safe: block letters and round only).
+  const rotBlocks = rotSession?.rotation ?? [];
+  const rotIdx = rotNow ? rotBlocks.findIndex((b) => b.group === rotNow.block.group) : -1;
+  const lastTick = !!rotNow && rotNow.tick + 1 >= rotNow.block.rounds * Math.max(1, rotNow.block.positions.length);
+  const ringClockLine = rotNow
+    ? lastTick
+      ? `Block ${rotNow.block.group} ends in ${clock(rotNow.secondsLeft)}${rotBlocks[rotIdx + 1] ? ` · Up next: Block ${rotBlocks[rotIdx + 1].group}` : ' · Last block'}`
+      : `Rotate in ${clock(rotNow.secondsLeft)} · Block ${rotIdx + 1} of ${rotBlocks.length}`
+    : '';
+  // 2.4.3 founder override: before the workout starts, a code athletes scan to check in (opens the app; no data on it).
+  const checkInUrl = APP_URL ? `${APP_URL}/` : Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}/` : null;
+  const showCheckInQr = FLAGS.coachTools243 && view === 'live' && !!checkInUrl && !run && today_.lifting.length > 0 && !today_.test;
   const sessionLine = ringOn
     ? `Rack rotation · ${rotNow!.block.group} · Round ${rotNow!.round + 1} of ${rotNow!.block.rounds}`
     : gridOn
@@ -333,7 +347,9 @@ function Board({ teamId }: { teamId: string }) {
   else if (ringOn)
     body = (
       <View style={{ gap: 12 }}>
-        <Text accessibilityLiveRegion="polite" style={{ color: P.ink, fontSize: big(48), fontWeight: '700', fontVariant: ['tabular-nums'] }}>{`Rotate in ${clock(rotNow!.secondsLeft)}`}</Text>
+        <Text accessibilityLiveRegion="polite" numberOfLines={1} style={{ color: P.ink, fontSize: big(48), fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+          {fitOn ? ringClockLine : `Rotate in ${clock(rotNow!.secondsLeft)}`}
+        </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: fitOn ? RING_GAP : 16, justifyContent: fitOn ? 'center' : undefined }}>
           {sortedRacks.map((rk) => (
             <RotationRing
@@ -450,6 +466,12 @@ function Board({ teamId }: { teamId: string }) {
             </Text>
           ) : null}
         </View>
+        {showCheckInQr ? (
+          <View style={{ alignItems: 'center', gap: 6 }} accessibilityLabel="Scan to check in">
+            <QRCode value={checkInUrl!} size={Math.round(big(180))} />
+            <Text style={{ color: P.ink, fontSize: big(22), fontWeight: '700' }}>Scan to check in</Text>
+          </View>
+        ) : null}
         {view === 'live' ? (
           <View style={{ flexDirection: 'row', gap: 28, flexWrap: 'wrap' }}>
             {!today_.test ? <Stat label="Sets today" value={`${stats.setsDone} / ${stats.setsTotal}`} size={big} /> : null}

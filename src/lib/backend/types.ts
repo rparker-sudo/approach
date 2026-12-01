@@ -414,6 +414,10 @@ export interface Backend {
   saveStationRun(run: StationRun): Promise<void>;
   /** 2.4.3 Reset workout (coach): stops today's rotation or stations run (deletes the day's row). */
   clearStationRun(teamId: string, day: string): Promise<void>;
+  /** 2.4.3 rack clock (migration 016): the caller's rack's shared clock today (null when none or not on a rack). */
+  getMyRackClock(teamId: string, day: string): Promise<StationRun | null>;
+  /** Start or change the caller's rack clock. onlyIfAbsent: start it only if the rack has none today. */
+  saveMyRackClock(run: StationRun, onlyIfAbsent: boolean): Promise<void>;
   /** 2.4.3 Reset workout (coach): clears the team's live-board rows for the day. Logged sets are untouched. */
   clearLiveProgress(teamId: string, day: string): Promise<void>;
   /** Live updates for the coach board. onStatus reports connection drops. */

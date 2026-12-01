@@ -39,6 +39,7 @@ export default function TodayTools({ team }: { team: Team }) {
   };
   return (
     <View style={{ gap: 8 }}>
+      <Button title="Start workout" icon="play.fill" onPress={() => router.push({ pathname: '/start/[teamId]', params: { teamId: team.id } })} />
       <StationControls key={gen} team={team} />
       <Row style={{ gap: 8, flexWrap: 'wrap' }}>
         <View style={{ flex: 1, minWidth: 150 }}>

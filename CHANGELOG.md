@@ -4,6 +4,12 @@ Version numbers: whole numbers (1.0, 2.0) for big changes, decimals (1.1, 1.2) f
 The number is in `app.json` (`expo.version`, written as 1.1.0 for 1.1) and shows in the app under Settings.
 Each version has a matching GitHub tag (`v1.0`, `v1.1`, …) and download (`approach-1.0.zip`).
 
+## 2.4.4 — Board fit and drag polish (built December 1, 2026)
+Founder requests, branch `v2.4.4`. **No migration** (uses 016's `rack_clocks`, read by the coach). Report: `reports/v2.4.4-acceptance.md`.
+- **Every rack on the board, always.** The live view by rack never pages: tiles shrink to fit, switching to a one-line form (name and rest, sets or Done) when space is tight. Athletes who aren't on a rack show under "Other athletes" only once they start.
+- **Rack rings all day on rack rotation days.** The board shows each rack's ring whether or not the coach's clock runs: the coach's clock when it runs, else that rack's own clock ("A · Round 1 of 2 · 0:29"), else "Waiting to start", then "Finished".
+- **Dragging an athlete looks right.** A floating copy of the name stays pinned under the pointer, above every rack; the original fades in place. Unassigned is always shown, so nothing shifts when a drag starts.
+
 ## 2.4.3 — Coach tools (approved for deploy December 1, 2026)
 Founder requests (no planning spec), branch `v2.4.3`. **Migrations `015` and `016`** (run in order after 013; each safe to re-run). Report: `reports/v2.4.3-acceptance.md` (includes the founder overrides for Product and Legal).
 - **The coach board fits the room.** Rack rings, station cards and the live view by rack size to the screen so every rack shows at once. The clock line says "Block 1 of 3" and "Up next: Block B".

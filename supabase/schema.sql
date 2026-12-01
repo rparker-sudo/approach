@@ -699,6 +699,10 @@ create policy "athlete updates live progress" on public.live_progress
 drop policy if exists "athlete clears live progress" on public.live_progress;
 create policy "athlete clears live progress" on public.live_progress
   for delete to authenticated using (user_id = auth.uid());
+-- 2.4.3 (migration 015): Reset workout. A team's coach may clear that team's live board rows.
+drop policy if exists "coach clears team live progress" on public.live_progress;
+create policy "coach clears team live progress" on public.live_progress
+  for delete to authenticated using (public.is_team_coach(team_id));
 drop policy if exists "athlete or coach board sees live progress" on public.live_progress;
 create policy "athlete or coach board sees live progress" on public.live_progress
   for select to authenticated using (

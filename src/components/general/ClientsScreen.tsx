@@ -11,7 +11,7 @@ import { shareClientInvite } from '../../lib/share';
 import { useStore } from '../../lib/store';
 import { ALL, isDraftKey, summarizeReadiness, useTeams } from '../../lib/team';
 import EffortBoard from '../EffortBoard';
-import StationControls from '../StationControls';
+import TodayTools from '../TodayTools';
 import { BoardColor } from '../TeamSettingsCard';
 import WarmupSettings from '../WarmupSettings';
 import Sheet from '../Sheet';
@@ -271,7 +271,7 @@ export default function ClientsScreen({ team }: { team: Team }) {
           </Card>
 
           {/* ---------- Stations (as built), class board, racks ---------- */}
-          <StationControls team={team} />
+          <TodayTools team={team} />
           <Button
             kind="secondary"
             title="Open class board"

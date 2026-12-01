@@ -965,6 +965,18 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       if (error) fail(error);
     },
 
+    async clearStationRun(teamId, day) {
+      const { error } = await sb.from('station_runs').delete().eq('team_id', teamId).eq('day', day);
+      if (error) fail(error);
+    },
+
+    async clearLiveProgress(teamId, day) {
+      // Migration 015: a team's coach may delete that team's live rows (RLS). Without it, only the coach's own row goes.
+      const { error } = await sb.from('live_progress').delete().eq('team_id', teamId).eq('day', day);
+      if (isMissing(error)) return;
+      if (error) fail(error);
+    },
+
     async myRack(teamId) {
       const { data, error } = await sb.rpc('my_rack', { t: teamId });
       if (isMissing(error)) return null;

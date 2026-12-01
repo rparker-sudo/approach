@@ -895,6 +895,20 @@ export const localBackend: Backend = {
     await save(db);
   },
 
+  async clearStationRun(teamId, day) {
+    const { db, user } = await me();
+    coachOf(db, teamId, user.id);
+    db.stationRuns = (db.stationRuns ?? []).filter((r) => !(r.teamId === teamId && r.day === day));
+    await save(db);
+  },
+
+  async clearLiveProgress(teamId, day) {
+    const { db, user } = await me();
+    coachOf(db, teamId, user.id);
+    db.live = db.live.filter((l) => !(l.teamId === teamId && l.day === day));
+    await save(db);
+  },
+
   async myRack(teamId) {
     const { db, user } = await me();
     const r = (db.racks ?? []).find((x) => x.teamId === teamId && x.userIds.includes(user.id));

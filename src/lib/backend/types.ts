@@ -412,6 +412,10 @@ export interface Backend {
   /** v2.2 pass 3 station rotation: the shared timer for a team session (coach writes, members read). */
   getStationRun(teamId: string, day: string): Promise<StationRun | null>;
   saveStationRun(run: StationRun): Promise<void>;
+  /** 2.4.3 Reset workout (coach): stops today's rotation or stations run (deletes the day's row). */
+  clearStationRun(teamId: string, day: string): Promise<void>;
+  /** 2.4.3 Reset workout (coach): clears the team's live-board rows for the day. Logged sets are untouched. */
+  clearLiveProgress(teamId: string, day: string): Promise<void>;
   /** Live updates for the coach board. onStatus reports connection drops. */
   subscribeBoard(teamId: string, onChange: () => void, onStatus?: (connected: boolean) => void): () => void;
 

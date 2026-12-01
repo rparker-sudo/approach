@@ -8,7 +8,7 @@ import EffortBoard, { useTeamProgramFor } from '../../components/EffortBoard';
 import TeamSettingsCard from '../../components/TeamSettingsCard';
 import { CoachTermsReason, useCoachTermsOk } from '../../components/CoachTerms';
 import TestingBanner from '../../components/TestingBanner';
-import StationControls from '../../components/StationControls';
+import TodayTools from '../../components/TodayTools';
 import TestsSection from '../../components/TestsSection';
 import ClientsScreen from '../../components/general/ClientsScreen';
 import { isGeneral } from '../../lib/general';
@@ -188,7 +188,7 @@ function TeamScreen() {
         );
       })()}
       <TestingBanner team={team} onReviewLevels={() => setReviewLevels(true)} />
-      <StationControls team={team} />
+      <TodayTools team={team} />
       <Button
         kind="secondary"
         title="Open coach board"

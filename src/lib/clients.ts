@@ -1,6 +1,7 @@
 import type { Member, Readiness, Team, TeamLog } from './backend/types';
 import { endsSoon, programLine, weekIndex, weekSessions } from './general';
 import { clientKey } from './backend/types';
+import { dateKey } from './calendar';
 import type { Program } from './types';
 
 /**
@@ -65,7 +66,7 @@ export function clientRow(team: Team, member: Member, programs: Program[], logs:
   if (primary && endsSoon(primary, now)) flags.push({ label: 'Program ends in 2 weeks', tone: 'muted' });
   if (primary?.goal === 'back_after_break') {
     const w = weekIndex(primary, now);
-    if (w == null ? (primary.startDate ?? '') < now.toISOString().slice(0, 10) : w >= 4) {
+    if (w == null ? (primary.startDate ?? '') < dateKey(now) : w >= 4) {
       flags.push({ label: 'Back after a break done', tone: 'muted', line: `${first} finished Back after a break. Pick their next goal.` });
     }
   }

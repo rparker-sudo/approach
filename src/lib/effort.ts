@@ -1,6 +1,6 @@
 import type { EffortInput } from './backend/types';
 import { isV3Mobility } from './homeV3';
-import { addDays, breakOn, dateKey, fromKey, mondayOf, planForDate, today as todayDate } from './calendar';
+import { addDays, breakOn, dateKey, daysBetween, fromKey, mondayOf, planForDate, today as todayDate } from './calendar';
 import type { Program } from './types';
 
 /**
@@ -292,7 +292,7 @@ export function blockStart(program: Program | undefined, today: Date = todayDate
   if (!program) return addDays(today, -28);
   const start = fromKey(program.blockStart ?? program.createdAt.slice(0, 10));
   const weeks = Math.max(2, program.blockWeeks ?? 4);
-  const days = Math.max(0, Math.floor((today.getTime() - start.getTime()) / 864e5));
+  const days = Math.max(0, daysBetween(start, today));
   return addDays(start, Math.floor(days / (weeks * 7)) * weeks * 7);
 }
 

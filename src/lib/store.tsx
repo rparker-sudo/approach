@@ -50,6 +50,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const loaded = useRef(false);
+  // A failed read must never be followed by a save: that would write empty data over the user's history.
+  const readFailed = useRef(false);
 
   useEffect(() => {
     const flag = AsyncStorage.getItem(BLOCK_KEY)
@@ -68,7 +70,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setData({ ...EMPTY, ...parsed, programs, ...(readinessLog ? { readinessLog } : {}) });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        readFailed.current = true;
+      });
     Promise.all([flag, app]).finally(() => {
       loaded.current = true;
       setReady(true);
@@ -76,7 +80,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!loaded.current) return;
+    if (!loaded.current || readFailed.current) return;
     AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
   }, [data]);
 
@@ -126,11 +130,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
           profile: d.profile ? { ...d.profile, bodyWeightLb: b.weightLb } : d.profile,
         })),
-      resetAll: () => setData((d) => ({ ...EMPTY, theme: d.theme })),
+      resetAll: () => {
+        readFailed.current = false; // the user chose to erase
+        setData((d) => ({ ...EMPTY, theme: d.theme }));
+      },
       blocked,
       block: () => {
         setBlocked(true);
         AsyncStorage.setItem(BLOCK_KEY, '1').catch(() => {});
+        readFailed.current = false; // erasing is the point here
         setData((d) => ({ ...EMPTY, theme: d.theme }));
       },
       setTheme: (theme) => update((d) => ({ ...d, theme })),

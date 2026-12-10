@@ -1,6 +1,6 @@
 # Program Goals for Adult Clients (trainer mode)
-Owner: Training Content / Sports Science (02) · v1.0 · Sun Nov 15, 2026
-Status: **Ready for the 2.3.0 build (T-B2). Unreviewed by a CSCS** (recorded risk TM-17). **[CSCS]** marks the items I most want reviewed (§7).
+Owner: Training Content / Sports Science (02) · v1.1 · Approved by Ryan, Wed Dec 9, 2026 (2.5.0 S1–S2)
+Status: **v1.1 (S1–S2) approved Dec 9, 2026; built in 2.3.0 (T-B2) as v1.0. Unreviewed by a CSCS** (recorded risk TM-17). **[CSCS]** marks the items I most want reviewed (§7).
 For: `product/specs/trainer-mode.md` §B2–B3. Every value here sits under `content/adult-training-rules.md` (T-B3): **RPE ceiling 8, no testing, cardio by duration only.** If a default here and a rule there ever disagree, the rule wins.
 
 ---
@@ -47,14 +47,15 @@ Supersets default **on** (accessory and arm work pair well; pairing rules still 
 | Role | Sets × reps | Effort |
 |---|---|---|
 | power (optional; level 1 jumps or med-ball throws) | 2 × 5 | "Fast, land soft" |
-| main | 3 × 8–10 | RPE 6–7 |
-| secondary | 3 × 10–12 | RPE 6–7 |
+| main | 3 × 8–10 | RPE 6–7 (weeks 1–4); **RPE 7–8 from week 5** (S1) |
+| secondary | 3 × 10–12 | RPE 6–7 (weeks 1–4); **RPE 7–8 from week 5** (S1) |
 | accessory | 2 × 12–15 | RPE 6–7 |
 | core | 2–3 × 10 / 30 s | Controlled |
 | care | 2 × 12–15 | Light |
 | mobility | 1–2 × 5 each | Easy |
 | cardio | **10–20 min** | Easy or Moderate |
 Supersets and circuits default **on** (timed work only on core/care/mobility, per the circuit rules).
+**S1 (v1.1, approved Dec 9, 2026):** after week 4 of a General fitness program, main and secondary move to RPE 7–8. The RPE 8 ceiling (adult rules A1) is unchanged. Basis (not in app copy): ACSM Position Stand, Currier et al., MSSE 2026.
 
 ### Back after a break
 A fixed **4-week ramp**. Week numbers are relative to the program start.
@@ -75,9 +76,10 @@ The builder suggests these when the trainer picks a goal; caps and the rest-day 
 | Goal | Sessions per week (suggested) | Suggested split |
 |---|---|---|
 | Strength | 3 (2–4) | 2: Full body A/B · 3: Full body A/B/C · 4: Upper/Lower × 2 |
-| Muscle | 3–4 (2–5) | 3: Full body or Push/Pull/Legs · 4: Upper/Lower × 2 · 5: Upper/Lower/Push/Pull/Legs |
+| Muscle | 3–4 (2–5) | 3: **Full body first**, Push/Pull/Legs as the alternative (S2, v1.1) · 4: Upper/Lower × 2 · 5: Upper/Lower/Push/Pull/Legs |
 | General fitness | 2–3 (2–4) | Full body each session, with a cardio block |
 | Back after a break | 2–3 (2–3 max during the ramp) | Full body |
+- **S2 (v1.1, approved Dec 9, 2026):** for any Muscle split, the builder's suggestion aims for **≥ 10 weekly sets per major group** (upper push, upper pull, lower). Basis (not in app copy): ACSM Position Stand, Currier et al., MSSE 2026.
 
 ## 4. Progression across weeks (B2 per-week RPE)
 Default **4-week waves** for Strength, Muscle, and General fitness (the trainer can change any week, capped at RPE 8):

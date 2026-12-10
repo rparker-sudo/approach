@@ -1,4 +1,4 @@
-import { planForDate } from './calendar';
+import { daysBetween, planForDate } from './calendar';
 import { ALL_EQUIPMENT, getExercise } from './exercises';
 import { testedWeight } from './testing';
 import type { Equipment, Exercise, Phase, Program, ProgramExercise, Session, WorkoutLog } from './types';
@@ -10,12 +10,6 @@ import type { Equipment, Exercise, Phase, Program, ProgramExercise, Session, Wor
  *  - Lighter days (deload week or a coach-lightened date) use fewer sets and easy effort.
  */
 
-const DAY = 864e5;
-
-function localMidnight(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
 function startOf(program: Program): Date {
   const key = program.blockStart ?? program.createdAt.slice(0, 10);
   const [y, m, d] = key.split('-').map(Number);
@@ -26,7 +20,7 @@ export type BlockInfo = { week: number; weeks: number; deload: boolean; label: s
 
 export function blockInfo(program: Program, date: Date = new Date()): BlockInfo {
   const weeks = Math.max(2, program.blockWeeks ?? 4);
-  const days = Math.floor((localMidnight(date).getTime() - startOf(program).getTime()) / DAY);
+  const days = daysBetween(startOf(program), date);
   const week = (((Math.floor(Math.max(days, 0) / 7) % weeks) + weeks) % weeks) + 1;
   const deload = week === weeks;
   return { week, weeks, deload, label: deload ? `Deload week (${week} of ${weeks})` : `Week ${week} of ${weeks}` };

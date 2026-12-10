@@ -6,6 +6,7 @@ import { Body, Button, Card, colors, H2, Label, Row, Screen, StatusChip, Text } 
 import { LEVEL_NAME } from '../lib/athlete';
 import { backend, Readiness, TeamLog } from '../lib/backend';
 import { clientRow } from '../lib/clients';
+import { addDays, dateKey, today } from '../lib/calendar';
 import { showAlert } from '../lib/dialog';
 import { getExercise } from '../lib/exercises';
 import { endDate, goalLabel, isGeneral, programLine } from '../lib/general';
@@ -36,7 +37,7 @@ export default function ClientScreen() {
   useEffect(() => {
     if (!teamId || !userId) return;
     const since = new Date(Date.now() - 56 * 864e5).toISOString();
-    const day14 = new Date(Date.now() - 13 * 864e5).toISOString().slice(0, 10);
+    const day14 = dateKey(addDays(today(), -13));
     backend.clientLogs(teamId, userId, since).then(setLogs).catch(() => setError("Couldn't load this client's sessions. Pull to refresh."));
     backend.clientCheckins(teamId, userId, day14).then(setCheckins).catch(() => setCheckins([]));
   }, [teamId, userId, shares]);

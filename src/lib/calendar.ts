@@ -25,6 +25,11 @@ export function fromKey(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** Whole local calendar days from a to b. Rounds because a daylight-saving week is an hour short or long. */
+export function daysBetween(a: Date, b: Date): number {
+  return Math.round((fromKey(dateKey(b)).getTime() - fromKey(dateKey(a)).getTime()) / 864e5);
+}
+
 export function addDays(d: Date, n: number): Date {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   x.setDate(x.getDate() + n);
@@ -192,7 +197,22 @@ export function weekPlan(program: Program, monday: Date, athleteExperience?: Exp
     const j = plan.findIndex(
       (p, k) => k !== i && p.sessionId && !isHeavyLegs(session(p.sessionId)) && !isMatch(nextType(k)) && (!setup || isRoom(session(p.sessionId))),
     );
-    if (j < 0) continue;
+    if (j < 0) {
+      // Nothing to swap with: move it to the nearest free day that isn't a match or the day before one, else skip it.
+      const word = MATCH_WORD[nextType(i)];
+      let k = -1;
+      for (let x = 0; x < 7; x++) {
+        if (plan[x].sessionId || isMatch(types[x]) || isMatch(nextType(x))) continue;
+        if (k < 0 || Math.abs(x - i) < Math.abs(k - i)) k = x;
+      }
+      if (k >= 0) {
+        plan[k] = { ...plan[k], sessionId: plan[i].sessionId, source: 'auto', note: `Moved from ${WEEKDAYS[i]}: legs stay fresh for the ${word}` };
+        plan[i] = { ...plan[i], sessionId: null, source: 'auto', note: `Lift moved to ${WEEKDAYS[k]}: ${word} tomorrow` };
+      } else {
+        plan[i] = { ...plan[i], sessionId: null, source: 'auto', note: `Lift skipped: ${word} tomorrow, no free day` };
+      }
+      continue;
+    }
     const light = plan[j].sessionId;
     plan[j] = { ...plan[j], sessionId: plan[i].sessionId, source: 'auto', note: `Swapped with ${WEEKDAYS[i]}: legs stay fresh for the ${MATCH_WORD[nextType(i)]}` };
     plan[i] = { ...plan[i], sessionId: light, source: 'auto', note: `Lighter lift: ${MATCH_WORD[nextType(i)]} tomorrow` };
@@ -281,7 +301,7 @@ function setupContent(program: Program, plan: DayPlan[], types: DayType[], nextT
   const scheduled = new Set(program.liftSchedule.filter((x): x is string => !!x && isRoom(session(x))));
   if (rooms.length === 2 && scheduled.size === 1) {
     const start = fromKey(program.blockStart ?? program.createdAt.slice(0, 10));
-    const odd = Math.floor((monday.getTime() - mondayOf(start).getTime()) / (7 * 864e5)) % 2 === 1;
+    const odd = Math.floor(daysBetween(mondayOf(start), monday) / 7) % 2 === 1;
     const alt = rooms.find((r) => !scheduled.has(r.id));
     if (odd && alt) for (const p of plan) if (p.sessionId && scheduled.has(p.sessionId)) p.sessionId = alt.id;
   }

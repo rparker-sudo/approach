@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Approach Strength 2.5.0 mock-ups, part C (draft)</title>
+<meta name="claude:search" content="Draft phone-screen mock-ups, part C, for a strength-training app redesign, in dark and light themes. Covers the nutrition tab, trainer client screens, settings, onboarding, a readiness check, rack picking and paused clocks. Monochrome cards and logbook rows.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Draft phone-screen mock-ups, part C, for a strength-training app redesign, shown in dark and light themes: Fuel, trainer client list and client screens, Settings, onboarding, readiness check, rack pick, coach racks and paused clocks.">
+<style>
+/* Self-contained: no external fonts, scripts or images. Same CSS and frame size as 2.5.0-mockups.html; part C additions are at the end of the component block. */
+:root{--ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--disp:"Inter Tight","Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.5 var(--ui);background:#C4C7CC;color:#111;padding:32px 24px 96px}
+.top{max-width:980px}
+.top h1{font:600 30px/1.2 var(--disp);letter-spacing:.02em}
+.top p,.sec>p{max-width:900px;color:#222;margin-top:8px}
+.top ul{margin:8px 0 0 20px;max-width:900px}
+.sec{margin-top:56px}
+.sec>h2{font:600 22px/1.3 var(--ui);border-top:2px solid #111;padding-top:12px}
+.grid{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-top:18px}
+figure{display:flex;flex-direction:column;gap:10px}
+figcaption{font:600 12px var(--ui);letter-spacing:.05em;text-transform:uppercase;color:#222}
+.opt{display:inline-block;background:#111;color:#fff;border-radius:6px;padding:1px 8px;margin-right:6px}
+.hint{font-size:12px;color:#333;max-width:390px;text-transform:none;letter-spacing:0;font-weight:400}
+
+/* ---------- Theme tokens (proposed; see flows F70) ---------- */
+.d{--bg:#0B0B0C;--card:#1C1D20;--raised:#26282C;--line:#3A3D42;--ctl:#7A7F87;--ink:#fff;--mut:#A7ABB2;--fnt:#8A8F97;--pbg:#fff;--ptx:#0B0B0C;--ach:#C9CDD2;--atx:#0B0B0C;--trk:#3A3D42;--sh:inset 0 1px 0 rgba(255,255,255,.05);--shm:none;--err:#FF6B6B;--warn:#E2A336}
+.l{--bg:#F1F2F4;--card:#fff;--raised:#fff;--line:#C9CDD2;--ctl:#80858D;--ink:#0B0B0C;--mut:#3A3D42;--fnt:#5E636B;--pbg:#0B0B0C;--ptx:#fff;--ach:#3A3D42;--atx:#fff;--trk:#C9CDD2;--sh:0 1px 2px rgba(11,11,12,.08),0 1px 1px rgba(11,11,12,.04);--shm:0 -6px 24px rgba(11,11,12,.12);--err:#C42B30;--warn:#8A5A00}
+
+/* ---------- Phone frame ---------- */
+.ph{position:relative;width:390px;height:844px;border-radius:44px;overflow:hidden;background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--ui);font-variant-numeric:tabular-nums;box-shadow:0 0 0 8px #000,0 18px 40px rgba(0,0,0,.28);flex:none}
+.ph::after{content:"";position:absolute;bottom:8px;left:50%;width:134px;height:5px;border-radius:3px;background:var(--ink);transform:translateX(-50%);z-index:5}
+.sb{height:47px;padding:15px 28px 0;display:flex;justify-content:space-between;font:600 15px var(--ui)}
+.body{position:absolute;top:47px;left:0;right:0;bottom:83px;padding:8px 16px 0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.body.nt{bottom:0}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:83px;border-top:1px solid var(--line);background:var(--bg);display:flex;padding-top:8px;z-index:4}
+.tabs div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font:500 12px/16px var(--ui);color:var(--fnt);position:relative}
+.tabs .on{color:var(--ink);font-weight:600}
+.tabs .on::before{content:"";position:absolute;top:-9px;width:28px;height:3px;border-radius:2px;background:var(--ink)}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.b{stroke-width:2.6}.ic.f{fill:currentColor;stroke:none}.ic.s{width:16px;height:16px}
+
+/* ---------- Components ---------- */
+.hd{display:flex;align-items:flex-start;gap:10px;padding:4px 0}
+.hd .t{flex:1}
+.logo{width:36px;height:36px;border-radius:50%;border:1.5px dashed var(--ctl);flex:none}
+.h1{font:600 24px/1.15 var(--disp);letter-spacing:.18em;text-transform:uppercase}
+.sub{font-size:13px;color:var(--mut);margin-top:2px}
+.cap{font:600 20px/1.3 var(--ui)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--sh)}
+.lbl{font:600 12px/1.3 var(--disp);letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
+.h2{font:600 20px/1.25 var(--ui)}
+.mut{color:var(--mut)}.fnt{color:var(--fnt);font-size:13px}.sm{font-size:13px}
+.rw{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}.g6{gap:6px}.f1{flex:1;min-width:0}.col{display:flex;flex-direction:column}.wr{flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--raised);border-radius:999px;padding:3px 10px;font:600 12px/1.4 var(--ui)}
+.pill.a{background:var(--ach);color:var(--atx);border-color:var(--ach)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;background:var(--pbg);color:var(--ptx);font:600 16px var(--ui);border:1px solid var(--pbg);padding:0 18px;flex:none}
+.btn.s{background:var(--raised);color:var(--ink);border-color:var(--ctl)}
+.btn.g{background:transparent;color:var(--ink);border-color:var(--ctl)}
+.btn.sm{min-height:44px;padding:0 14px;font-size:14px}.btn.lg{min-height:56px}.btn.w{flex:1}
+.chip{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid var(--ctl);font:500 13px var(--ui);background:var(--card)}
+.chip.on{background:var(--pbg);color:var(--ptx);border-color:var(--pbg)}
+.ex{display:flex;align-items:center;gap:12px;min-height:56px;border-top:1px solid var(--line)}
+.ex:first-of-type{border-top:0}
+.tile{width:40px;height:40px;border-radius:10px;background:var(--raised);border:1px solid var(--line);display:grid;place-items:center;color:var(--mut);flex:none}
+.ex b{font:600 15px/1.3 var(--ui);display:block}.ex small{display:block;color:var(--fnt);font-size:13px}
+.ex .x{margin-left:auto;font:600 15px var(--ui)}
+.dots{display:flex;gap:6px}.dots>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--fnt)}
+.dots .t{color:var(--ink);font-weight:600}
+.dot{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:600 12px var(--ui);color:var(--ink)}
+.dot.l{border-color:var(--ink)}.dot.dn{background:var(--ach);border:0;color:var(--atx)}
+.num{font:600 56px/1 var(--disp);letter-spacing:0;font-variant-numeric:tabular-nums}
+.num.m{font-size:32px}.num.xl{font-size:88px}
+.lr{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--line)}
+.lr b{font:600 17px/1.3 var(--ui);display:block}
+.bar{height:6px;border-radius:3px;background:var(--trk);overflow:hidden}.bar i{display:block;height:100%;background:var(--ach);border-radius:3px}
+.note{background:var(--raised);border-left:3px solid var(--ink);border-radius:8px;padding:10px 12px;font:500 13px/1.4 var(--ui);box-shadow:var(--sh)}
+.fld{min-height:44px;border:1px solid var(--ctl);border-radius:8px;background:var(--card);padding:0 12px;display:flex;align-items:center;justify-content:space-between;font-size:16px;flex:1}
+.fld.ph2{color:var(--fnt)}
+.flab{font:600 12px var(--disp);letter-spacing:.18em;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
+.err{color:var(--err);font-size:14px}
+.back{display:flex;align-items:center;gap:4px;min-height:44px;font:600 15px var(--ui)}
+.sc{width:44px;height:44px;border-radius:50%;border:2px solid var(--ctl);display:grid;place-items:center;font:600 16px var(--ui);flex:none}
+.sc.on{background:var(--pbg);border-color:var(--pbg);color:var(--ptx)}
+.sc.cur{border-color:var(--ink)}
+.srow{display:flex;align-items:center;gap:8px}.srow .x{color:var(--fnt)}
+.ring{position:relative;width:72px;height:72px;flex:none}
+.ring svg{width:72px;height:72px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6}.ring .tr{stroke:var(--trk)}.ring .f{stroke:var(--ink);stroke-linecap:round;stroke-dasharray:188.5;stroke-dashoffset:60}
+.ring span{position:absolute;inset:0;display:grid;place-items:center;font:600 18px var(--ui)}
+.group{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin-top:4px}
+.group .lbl{display:flex;gap:8px;align-items:center}
+
+/* ---------- Part C additions (same tokens, no new colours) ---------- */
+.und{text-decoration:underline;min-height:44px;display:flex;align-items:center;font-size:14px}
+.pill.w{color:var(--warn);border-color:var(--warn)}
+.pill.dz{border-style:dashed}
+.lr3{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);min-height:64px}
+.rr{display:flex;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid var(--line);padding-left:12px}
+.rr.sel{background:var(--raised);border:2px solid var(--ink);border-radius:8px;padding:0 10px}
+.pk{display:flex;align-items:center;gap:12px;min-height:56px;border-top:1px solid var(--line)}
+.pb{display:grid;place-items:center;font:600 12px var(--ui)}
+.sw{width:10px;height:10px;border-radius:2px;border:1px solid var(--line);flex:none}
+.sg{display:flex;gap:6px}.sg span{flex:1;height:44px;border-radius:8px;border:1px solid var(--ctl);display:grid;place-items:center;font:600 16px var(--ui);background:var(--card)}
+.sg .on{background:var(--pbg);color:var(--ptx);border-color:var(--pbg)}
+.oc{display:flex;gap:12px;align-items:center;min-height:72px;padding:12px 16px;border:1px solid var(--ctl);border-radius:16px;background:var(--card);box-shadow:var(--sh)}
+.oc.on{border:2px solid var(--ink);padding:11px 15px}
+.oc b{font:600 16px/1.3 var(--ui);display:block}.oc small{display:block;color:var(--fnt);font-size:13px}
+.rd{width:24px;height:24px;border-radius:50%;border:2px solid var(--ctl);display:grid;place-items:center;flex:none}
+.rd.on{background:var(--pbg);border-color:var(--pbg);color:var(--ptx)}
+.hit{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:flex-end;flex:none}
+.tgl{position:relative;width:52px;height:32px;border-radius:16px;border:2px solid var(--ctl);flex:none}
+.tgl i{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:var(--ctl);display:grid;place-items:center}
+.tgl.on{background:var(--pbg);border-color:var(--pbg)}
+.tgl.on i{left:22px;background:var(--ptx);color:var(--pbg)}
+.btn.dg{background:transparent;color:var(--err);border-color:var(--err)}
+.sep{border-top:1px solid var(--line);margin-top:12px}
+.sm2{width:210px;padding:14px;border-radius:16px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:10px;font:400 14px/1.4 var(--ui)}
+.sm2 .card{padding:12px}
+.strip{display:flex;gap:16px;flex-wrap:wrap}
+
+/* ---------- Motion (all loops are demo-only; stop under reduced motion) ---------- */
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.in .body>*{animation:up .28s cubic-bezier(.2,.8,.2,1) both}
+.in .body>*:nth-child(2){animation-delay:.03s}.in .body>*:nth-child(3){animation-delay:.06s}.in .body>*:nth-child(4){animation-delay:.09s}.in .body>*:nth-child(5){animation-delay:.12s}.in .body>*:nth-child(6){animation-delay:.15s}
+@keyframes sh{to{background-position:-200% 0}}
+.sk{border-radius:8px;background:linear-gradient(90deg,var(--raised) 0%,var(--line) 50%,var(--raised) 100%) 0 0/200% 100%;animation:sh 1.4s linear infinite}
+.btn:active{transform:scale(.98);opacity:.85}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .sk{background:var(--raised)}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+<symbol id="i-bar" viewBox="0 0 24 24"><path d="M3 12h18M6 8v8M18 8v8M3.5 10v4M20.5 10v4"/></symbol>
+<symbol id="i-fork" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-2 2-2.5 5-2.5 8H17v10"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+<symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.5 9c5 1 10 1 17 0M6 19c1-5 4-9 7-13M18 19c-3-2-5-6-5-13"/></symbol>
+<symbol id="i-team" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><circle cx="5" cy="10" r="2.2"/><circle cx="19" cy="10" r="2.2"/><path d="M6.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5M2.5 17c0-2 1.2-3.5 3-3.8M21.5 17c0-2-1.2-3.5-3-3.8"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></symbol>
+</defs></svg>
+
+<header class="top">
+  <h1>Approach Strength 2.5.0 &middot; mock-ups, part C</h1>
+  <p>Draft for Ryan. Private. Nothing here is built, and <code>docs/</code> is unchanged. Frames are 390 &times; 844, the same as part A (<code>2.5.0-mockups.html</code>). One design per screen, each in dark and light. These are the Phase C screens (Fuel, trainer and client, Settings, onboarding, readiness check) and the 2.4.5 work folded into 2.5.0 (rack pick, coach racks, Pause).</p>
+  <ul>
+    <li><b>Wording.</b> Every string is the app's own (read from <code>src/</code>) or is listed in the 2.4.5 flows F65 to F67 or the 2.5.0 flows. Names, team names and the program names are demo data. Where a screen needs a string that does not exist, the flows file lists it as an open question and the frame uses the closest existing words.</li>
+    <li><b>Surfaces.</b> Dark: Carbon page, Graphite cards, hairline plus a 1 px top highlight. Light: Mist page, Chalk cards, soft shadow (E2). Monochrome on every phone; the team accent appears only on the board and the effort board, and none is drawn here.</li>
+    <li><b>Contrast.</b> Muted text <code>#8A8F97</code> dark and <code>#5E636B</code> light; error <code>#FF6B6B</code> dark and <code>#C42B30</code> light; control outlines <code>#7A7F87</code> and <code>#80858D</code> (<code>borderControl</code>). Small text 4.5:1, outlines 3:1, targets 44 pt. Selected and ticked states use shape (fill, check, 2 px outline) as well as tone.</li>
+    <li><b>Motion.</b> Only the stagger on first tab open (E8) and one shimmer sample (E4) animate here, and both stop under <code>prefers-reduced-motion</code>. Press feedback (E1) is live on buttons. Nothing animates on the clocks. The board is not in this file; it is unchanged from part A.</li>
+    <li><b>Coach in dark, athlete in light.</b> Every screen below is drawn in both themes, so each coach screen has its dark frame and each athlete screen has its light frame. No extra frames were needed.</li>
+  </ul>
+</header>
+
+<!-- ============================================================ 1. FUEL -->
+<section class="sec"><h2>1. Fuel tab (Cards)</h2>
+<p>Athletes only; general (trainer) teams have no Fuel tab. Cards on the 16 px grid, the day chips wrap at 44 pt, and the approved line &ldquo;Carbs before, protein after.&rdquo; leads the day card. No calorie or gram numbers, no goals and no body weight. The plate bar keeps the percentage shares the screen shows today (shares of a plate, not amounts). Targets and anything personal stay on the device. The Timing card and the Fuel tips cards below it scroll, and keep their existing source and note lines.</p>
+<div class="grid">
+
+<figure><figcaption>Fuel &middot; dark</figcaption>
+<div class="ph d in"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body">
+<div class="hd"><i class="logo"></i><div class="t"><div class="h1">Fuel</div><div class="sub">Meals and hydration</div></div><svg class="ic" style="color:var(--mut)"><use href="#i-gear"/></svg></div>
+<div class="mut sm">Bigger day, more fuel. Pick the day to see the plan.</div>
+<div class="rw wr g6"><span class="chip">Rest</span><span class="chip">Lift only</span><span class="chip on">Practice (today)</span><span class="chip">Practice + lift</span><span class="chip">Match</span><span class="chip">Tournament</span></div>
+<div class="card"><div class="h2">Practice day</div><div style="font:600 17px/1.3 var(--ui)">Carbs before, protein after.</div><div class="mut sm">Fuel before practice, refuel after.</div></div>
+<div class="card"><div class="h2">Build your plate</div>
+ <div style="display:flex;height:28px;border-radius:8px;overflow:hidden;border:1px solid var(--line)"><span class="pb" style="flex:4;background:var(--pbg);color:var(--ptx)">40%</span><span class="pb" style="flex:3;background:var(--ach);color:var(--atx)">30%</span><span class="pb" style="flex:3;background:var(--raised);color:var(--ink)">30%</span></div>
+ <div class="mut sm">Approximate share of your plate at main meals for this kind of day.</div>
+ <div class="rw" style="align-items:flex-start;gap:8px">
+  <div class="col f1" style="gap:3px"><span class="rw g6"><i class="sw" style="background:var(--pbg)"></i><b class="sm">Carbs</b></span><span class="sm">Rice</span><span class="sm">Pasta</span><span class="sm">Oatmeal</span></div>
+  <div class="col f1" style="gap:3px"><span class="rw g6"><i class="sw" style="background:var(--ach)"></i><b class="sm">Protein</b></span><span class="sm">Eggs</span><span class="sm">Greek yogurt</span><span class="sm">Fish</span></div>
+  <div class="col f1" style="gap:3px"><span class="rw g6"><i class="sw" style="background:var(--raised)"></i><b class="sm">Fruit &amp; veg</b></span><span class="sm">Salad</span><span class="sm">Berries</span><span class="sm">Broccoli</span></div>
+ </div></div>
+<div class="card"><div class="h2">Timing</div><div><b class="sm">Meals</b><div class="mut sm">3 meals, each with protein, a carb and a fruit or vegetable.</div></div><div><b class="sm">1&ndash;2 hrs before practice</b><div class="mut sm">Snack: fruit + string cheese, toast with peanut butter, yogurt.</div></div></div>
+</div>
+<nav class="tabs"><div><svg class="ic"><use href="#i-bar"/></svg>Lift</div><div class="on"><svg class="ic"><use href="#i-fork"/></svg>Fuel</div><div><svg class="ic"><use href="#i-cal"/></svg>Plan</div><div><svg class="ic"><use href="#i-ball"/></svg>Progress</div></nav>
+</div></figure>
+
+<figure><figcaption>Fuel &middot; light</figcaption>
+<div class="ph l in"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body">
+<div class="hd"><i class="logo"></i><div class="t"><div class="h1">Fuel</div><div class="sub">Meals and hydration</div></div><svg class="ic" style="color:var(--mut)"><use href="#i-gear"/></svg></div>
+<div class="mut sm">Bigger day, more fuel. Pick the day to see the plan.</div>
+<div class="rw wr g6"><span class="chip">Rest</span><span class="chip">Lift only</span><span class="chip on">Practice (today)</span><span class="chip">Practice + lift</span><span class="chip">Match</span><span class="chip">Tournament</span></div>
+<div class="card"><div class="h2">Practice day</div><div style="font:600 17px/1.3 var(--ui)">Carbs before, protein after.</div><div class="mut sm">Fuel before practice, refuel after.</div></div>
+<div class="card"><div class="h2">Build your plate</div>
+ <div style="display:flex;height:28px;border-radius:8px;overflow:hidden;border:1px solid var(--line)"><span class="pb" style="flex:4;background:var(--pbg);color:var(--ptx)">40%</span><span class="pb" style="flex:3;background:var(--ach);color:var(--atx)">30%</span><span class="pb" style="flex:3;background:var(--raised);color:var(--ink)">30%</span></div>
+ <div class="mut sm">Approximate share of your plate at main meals for this kind of day.</div>
+ <div class="rw" style="align-items:flex-start;gap:8px">
+  <div class="col f1" style="gap:3px"><span class="rw g6"><i class="sw" style="background:var(--pbg)"></i><b class="sm">Carbs</b></span><span class="sm">Rice</span><span class="sm">Pasta</span><span class="sm">Oatmeal</span></div>
+  <div class="col f1" style="gap:3px"><span class="rw g6"><i class="sw" style="background:var(--ach)"></i><b class="sm">Protein</b></span><span class="sm">Eggs</span><span class="sm">Greek yogurt</span><span class="sm">Fish</span></div>
+  <div class="col f1" style="gap:3px"><span class="rw g6"><i class="sw" style="background:var(--raised)"></i><b class="sm">Fruit &amp; veg</b></span><span class="sm">Salad</span><span class="sm">Berries</span><span class="sm">Broccoli</span></div>
+ </div></div>
+<div class="card"><div class="h2">Timing</div><div><b class="sm">Meals</b><div class="mut sm">3 meals, each with protein, a carb and a fruit or vegetable.</div></div><div><b class="sm">1&ndash;2 hrs before practice</b><div class="mut sm">Snack: fruit + string cheese, toast with peanut butter, yogurt.</div></div></div>
+</div>
+<nav class="tabs"><div><svg class="ic"><use href="#i-bar"/></svg>Lift</div><div class="on"><svg class="ic"><use href="#i-fork"/></svg>Fuel</div><div><svg class="ic"><use href="#i-cal"/></svg>Plan</div><div><svg class="ic"><use href="#i-ball"/></svg>Progress</div></nav>
+</div></figure>
+
+</div></section>
+
+<!-- ============================================================ 2. TRAINER CLIENT LIST -->
+<section class="sec"><h2>2. Trainer client list (Logbook, with search)</h2>
+<p>Hairline rows, name and level chip first, then the three existing lines (program, check-in, flags), a chevron at the right; the whole row is the target. Flagged clients sort first, as built. Search sits above the sort chips and filters by name as you type. Flags use the warning text colour plus the &ldquo;!&rdquo; mark and the words, never colour alone. The search placeholder uses the racks string because no client-list string exists yet (open question in the flows file). The effort board tab stays a chip, as built.</p>
+<div class="grid">
+
+<figure><figcaption>Client list &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Riverside PT</span><span style="width:44px"></span></div>
+<div class="rw g6"><span class="chip on">Clients</span><span class="chip">Effort</span></div>
+<div class="rw sp"><span class="lbl">Clients &middot; 4</span><span class="btn s sm">Invite clients</span></div>
+<div class="rw"><div class="fld"><span class="rw g6 fnt"><svg class="ic s"><use href="#i-search"/></svg>Find an athlete</span></div></div>
+<div class="rw g6 wr"><span class="fnt">Sort</span><span class="chip">Name</span><span class="chip">Last session</span><span class="chip on">Flags</span></div>
+<div>
+ <div class="lr3"><div class="f1 col" style="gap:4px"><div class="rw g6 wr"><b style="font-size:16px">Priya Shah</b><span class="pill">Level not confirmed</span></div><span class="sm mut">Strength &middot; week 3 of 8 &middot; 2 of 3 this week &middot; last session Tue</span><span class="sm mut">Checked in today</span><div class="rw g6"><span class="pill w">! Pain reported today</span></div><span class="fnt" style="color:var(--warn)">Check in with Priya in person.</span></div><svg class="ic s" style="color:var(--fnt);margin-top:5px"><use href="#i-chev"/></svg></div>
+ <div class="lr3"><div class="f1 col" style="gap:4px"><div class="rw g6 wr"><b style="font-size:16px">Sam Ortiz</b><span class="pill">Intermediate</span></div><span class="sm mut">Strength &middot; week 3 of 8 &middot; 0 of 3 this week &middot; last session Thu</span><span class="sm mut">No check-in shared</span><div class="rw g6"><span class="pill w">! No session in 7 days</span></div></div><svg class="ic s" style="color:var(--fnt);margin-top:5px"><use href="#i-chev"/></svg></div>
+ <div class="lr3"><div class="f1 col" style="gap:4px"><div class="rw g6 wr"><b style="font-size:16px">Alex Rivera</b><span class="pill">Intermediate</span></div><span class="sm mut">Muscle &middot; week 5 of 12 &middot; 3 of 3 this week &middot; last session Wed</span><span class="sm mut">Checked in today</span></div><svg class="ic s" style="color:var(--fnt);margin-top:5px"><use href="#i-chev"/></svg></div>
+ <div class="lr3"><div class="f1 col" style="gap:4px"><div class="rw g6 wr"><b style="font-size:16px">Dana Lee</b><span class="pill">Beginner</span></div><span class="sm mut">General fitness &middot; week 1 of 8 &middot; 1 of 2 this week &middot; last session Mon</span><span class="sm mut">No check-in today</span></div><svg class="ic s" style="color:var(--fnt);margin-top:5px"><use href="#i-chev"/></svg></div>
+</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Client list &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Riverside PT</span><span style="width:44px"></span></div>
+<div class="rw g6"><span class="chip on">Clients</span><span class="chip">Effort</span></div>
+<div class="rw sp"><span class="lbl">Clients &middot; 4</span><span class="btn s sm">Invite clients</span></div>
+<div class="rw"><div class="fld"><span class="rw g6 fnt"><svg class="ic s"><use href="#i-search"/></svg>Find an athlete</span></div></div>
+<div class="rw g6 wr"><span class="fnt">Sort</span><span class="chip">Name</span><span class="chip">Last session</span><span class="chip on">Flags</span></div>
+<div>
+ <div class="lr3"><div class="f1 col" style="gap:4px"><div class="rw g6 wr"><b style="font-size:16px">Priya Shah</b><span class="pill">Level not confirmed</span></div><span class="sm mut">Strength &middot; week 3 of 8 &middot; 2 of 3 this week &middot; last session Tue</span><span class="sm mut">Checked in today</span><div class="rw g6"><span class="pill w">! Pain reported today</span></div><span class="fnt" style="color:var(--warn)">Check in with Priya in person.</span></div><svg class="ic s" style="color:var(--fnt);margin-top:5px"><use href="#i-chev"/></svg></div>
+ <div class="lr3"><div class="f1 col" style="gap:4px"><div class="rw g6 wr"><b style="font-size:16px">Sam Ortiz</b><span class="pill">Intermediate</span></div><span class="sm mut">Strength &middot; week 3 of 8 &middot; 0 of 3 this week &middot; last session Thu</span><span class="sm mut">No check-in shared</span><div class="rw g6"><span class="pill w">! No session in 7 days</span></div></div><svg class="ic s" style="color:var(--fnt);margin-top:5px"><use href="#i-chev"/></svg></div>
+ <div class="lr3"><div class="f1 col" style="gap:4px"><div class="rw g6 wr"><b style="font-size:16px">Alex Rivera</b><span class="pill">Intermediate</span></div><span class="sm mut">Muscle &middot; week 5 of 12 &middot; 3 of 3 this week &middot; last session Wed</span><span class="sm mut">Checked in today</span></div><svg class="ic s" style="color:var(--fnt);margin-top:5px"><use href="#i-chev"/></svg></div>
+ <div class="lr3"><div class="f1 col" style="gap:4px"><div class="rw g6 wr"><b style="font-size:16px">Dana Lee</b><span class="pill">Beginner</span></div><span class="sm mut">General fitness &middot; week 1 of 8 &middot; 1 of 2 this week &middot; last session Mon</span><span class="sm mut">No check-in today</span></div><svg class="ic s" style="color:var(--fnt);margin-top:5px"><use href="#i-chev"/></svg></div>
+</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Client list states &middot; loading, empty, search miss<span class="hint"><br>Loading blocks show only after 300 ms (E4) and are static grey under reduced motion. Dark first, light second.</span></figcaption>
+<div class="strip">
+<div class="sm2 d"><div class="card" style="gap:8px"><div class="sk" style="height:40px"></div><div class="sk" style="height:40px"></div><div class="sk" style="height:40px"></div></div><div class="card"><div class="mut sm">No clients yet. Share your code to invite them.</div><div class="btn sm">Invite clients</div></div><div class="card"><div class="mut sm">No athlete matches &ldquo;Zed&rdquo;.</div><div class="btn g sm">Clear search</div></div></div>
+<div class="sm2 l"><div class="card" style="gap:8px"><div class="sk" style="height:40px"></div><div class="sk" style="height:40px"></div><div class="sk" style="height:40px"></div></div><div class="card"><div class="mut sm">No clients yet. Share your code to invite them.</div><div class="btn sm">Invite clients</div></div><div class="card"><div class="mut sm">No athlete matches &ldquo;Zed&rdquo;.</div><div class="btn g sm">Clear search</div></div></div>
+</div></figure>
+
+</div></section>
+
+<!-- ============================================================ 3. TRAINER CLIENT + CLIENT TODAY -->
+<section class="sec"><h2>3. Trainer client detail and client Today (Cards)</h2>
+<p><b>Client detail</b> is the trainer's view of one client (opened from the list): name and level, Set level, flags as one line each, then cards. Check-ins appear only while the client shares them, as built. <b>Client Today</b> is the athlete Today A layout for a general-team client: the Today card with icon tiles, then the week card. No rack card, no pick card and no Pause appear for trainer teams (see the open question in the flows file); individual data stays on the device (G-3). The Start card is the one place E5 may play on this screen, once a day, as on athlete Today.</p>
+<div class="grid">
+
+<figure><figcaption>Client detail (trainer) &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Priya Shah</span><span style="width:44px"></span></div>
+<div class="rw g6 wr"><span class="h2">Priya Shah</span><span class="pill">Level not confirmed</span></div>
+<div class="rw"><span class="btn s sm">Set level</span></div>
+<div class="sm" style="color:var(--warn)">! Pain reported today. Check in with Priya in person.</div>
+<span class="lbl">Program</span>
+<div class="card"><b>Strength Block</b><div class="sm mut">Strength &middot; week 3 of 8 &middot; Dec 1 &ndash; Jan 25</div><div class="sm mut">Mon/Wed 6am</div><div class="rw"><span class="btn g sm">Open in builder</span></div></div>
+<span class="lbl">This week</span>
+<div class="rw g6" style="align-items:baseline"><span class="num m">2</span><span>of 3 sessions done</span></div>
+<span class="lbl">Recent sessions</span>
+<div class="card" style="gap:2px"><div class="rw sp"><b>Full Body A</b><span class="fnt">Dec 8</span></div><div class="sm mut">18 sets</div><span class="und">Show sets</span></div>
+<div class="card" style="gap:2px"><div class="rw sp"><b>Full Body B</b><span class="fnt">Dec 5</span></div><div class="sm mut">16 sets</div><span class="und">Show sets</span></div>
+</div>
+</div></figure>
+
+<figure><figcaption>Client detail (trainer) &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Priya Shah</span><span style="width:44px"></span></div>
+<div class="rw g6 wr"><span class="h2">Priya Shah</span><span class="pill">Level not confirmed</span></div>
+<div class="rw"><span class="btn s sm">Set level</span></div>
+<div class="sm" style="color:var(--warn)">! Pain reported today. Check in with Priya in person.</div>
+<span class="lbl">Program</span>
+<div class="card"><b>Strength Block</b><div class="sm mut">Strength &middot; week 3 of 8 &middot; Dec 1 &ndash; Jan 25</div><div class="sm mut">Mon/Wed 6am</div><div class="rw"><span class="btn g sm">Open in builder</span></div></div>
+<span class="lbl">This week</span>
+<div class="rw g6" style="align-items:baseline"><span class="num m">2</span><span>of 3 sessions done</span></div>
+<span class="lbl">Recent sessions</span>
+<div class="card" style="gap:2px"><div class="rw sp"><b>Full Body A</b><span class="fnt">Dec 8</span></div><div class="sm mut">18 sets</div><span class="und">Show sets</span></div>
+<div class="card" style="gap:2px"><div class="rw sp"><b>Full Body B</b><span class="fnt">Dec 5</span></div><div class="sm mut">16 sets</div><span class="und">Show sets</span></div>
+</div>
+</div></figure>
+
+<figure><figcaption>Client Today &middot; dark</figcaption>
+<div class="ph d in"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body">
+<div class="hd"><i class="logo"></i><div class="t"><div class="h1">Today</div><div class="sub">Thursday, Dec 10 &middot; Sam</div></div><svg class="ic" style="color:var(--mut)"><use href="#i-gear"/></svg></div>
+<div class="card">
+ <span class="lbl">Strength &middot; week 3</span>
+ <div class="sm mut">Mon/Wed 6am</div>
+ <div class="h2">Full Body A</div><div class="mut" style="font-size:15px">45 min</div>
+ <div>
+  <div class="ex"><i class="tile"><svg class="ic"><use href="#i-bar"/></svg></i><div><b>Trap Bar Deadlift</b></div><span class="x">4 &times; 5</span></div>
+  <div class="ex"><i class="tile"><svg class="ic"><use href="#i-bar"/></svg></i><div><b>Split Squat</b></div><span class="x">3 &times; 8</span></div>
+  <div class="ex"><i class="tile"><svg class="ic"><use href="#i-bar"/></svg></i><div><b>Hip Thrust</b></div><span class="x">3 &times; 10</span></div>
+ </div>
+ <div class="fnt">+ 3 more</div>
+ <div class="btn lg"><svg class="ic f"><use href="#i-play"/></svg>Start workout</div>
+</div>
+<div class="card"><span class="lbl">This week</span>
+ <div class="dots"><div class="t">Mon<span class="dot dn"><svg class="ic s b"><use href="#i-check"/></svg></span></div><div>Tue<span class="dot"></span></div><div class="t">Wed<span class="dot">S</span></div><div>Thu<span class="dot l">S</span></div><div>Fri<span class="dot"></span></div><div>Sat<span class="dot"></span></div><div>Sun<span class="dot"></span></div></div></div>
+</div>
+<nav class="tabs"><div class="on"><svg class="ic"><use href="#i-bar"/></svg>Today</div><div><svg class="ic"><use href="#i-cal"/></svg>Plan</div><div><svg class="ic"><use href="#i-ball"/></svg>Progress</div></nav>
+</div></figure>
+
+<figure><figcaption>Client Today &middot; light</figcaption>
+<div class="ph l in"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body">
+<div class="hd"><i class="logo"></i><div class="t"><div class="h1">Today</div><div class="sub">Thursday, Dec 10 &middot; Sam</div></div><svg class="ic" style="color:var(--mut)"><use href="#i-gear"/></svg></div>
+<div class="card">
+ <span class="lbl">Strength &middot; week 3</span>
+ <div class="sm mut">Mon/Wed 6am</div>
+ <div class="h2">Full Body A</div><div class="mut" style="font-size:15px">45 min</div>
+ <div>
+  <div class="ex"><i class="tile"><svg class="ic"><use href="#i-bar"/></svg></i><div><b>Trap Bar Deadlift</b></div><span class="x">4 &times; 5</span></div>
+  <div class="ex"><i class="tile"><svg class="ic"><use href="#i-bar"/></svg></i><div><b>Split Squat</b></div><span class="x">3 &times; 8</span></div>
+  <div class="ex"><i class="tile"><svg class="ic"><use href="#i-bar"/></svg></i><div><b>Hip Thrust</b></div><span class="x">3 &times; 10</span></div>
+ </div>
+ <div class="fnt">+ 3 more</div>
+ <div class="btn lg"><svg class="ic f"><use href="#i-play"/></svg>Start workout</div>
+</div>
+<div class="card"><span class="lbl">This week</span>
+ <div class="dots"><div class="t">Mon<span class="dot dn"><svg class="ic s b"><use href="#i-check"/></svg></span></div><div>Tue<span class="dot"></span></div><div class="t">Wed<span class="dot">S</span></div><div>Thu<span class="dot l">S</span></div><div>Fri<span class="dot"></span></div><div>Sat<span class="dot"></span></div><div>Sun<span class="dot"></span></div></div></div>
+</div>
+<nav class="tabs"><div class="on"><svg class="ic"><use href="#i-bar"/></svg>Today</div><div><svg class="ic"><use href="#i-cal"/></svg>Plan</div><div><svg class="ic"><use href="#i-ball"/></svg>Progress</div></nav>
+</div></figure>
+
+</div></section>
+
+<!-- ============================================================ 4. SETTINGS -->
+<section class="sec"><h2>4. Settings (Logbook)</h2>
+<p>Hairline rows, section labels in spaced capitals, 56 pt rows, toggles with a 44 pt hit area (the 52 &times; 32 visual sits inside it). An on toggle is filled with a check in the thumb; an off toggle is an outline with the thumb at the left, so state is never colour alone. Delete my account and Erase all data stay where they are today but sit apart: a hairline and 24 px of space above, outlined in the error colour. Typed confirmation is unchanged. The first pair is the top of the screen, the second is scrolled down. The Position chips under Name keep the existing chip style and are not redrawn.</p>
+<div class="grid">
+
+<figure><figcaption>Settings, top &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Settings</span><span style="width:44px"></span></div>
+<div><div class="flab">Name</div><div class="rw"><div class="fld">Maya Reyes</div></div></div>
+<div class="btn">Save</div>
+<div>
+ <div class="group"><span class="lbl">Appearance</span></div>
+ <div class="lr"><span class="chip on">Dark</span><span class="chip">Light</span></div>
+ <div class="group"><span class="lbl">Account</span></div>
+ <div class="lr"><span class="sm mut">Team sync: On</span></div>
+ <div class="lr"><span class="sm mut">Signed in as maya@example.com.</span></div>
+ <div class="lr"><b class="f1" style="font-size:16px">Varsity</b><span class="btn g sm">Leave</span></div>
+ <div class="lr"><b class="f1" style="font-size:16px">Log out</b><svg class="ic s" style="color:var(--fnt)"><use href="#i-chev"/></svg></div>
+</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Settings, top &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Settings</span><span style="width:44px"></span></div>
+<div><div class="flab">Name</div><div class="rw"><div class="fld">Maya Reyes</div></div></div>
+<div class="btn">Save</div>
+<div>
+ <div class="group"><span class="lbl">Appearance</span></div>
+ <div class="lr"><span class="chip">Dark</span><span class="chip on">Light</span></div>
+ <div class="group"><span class="lbl">Account</span></div>
+ <div class="lr"><span class="sm mut">Team sync: On</span></div>
+ <div class="lr"><span class="sm mut">Signed in as maya@example.com.</span></div>
+ <div class="lr"><b class="f1" style="font-size:16px">Varsity</b><span class="btn g sm">Leave</span></div>
+ <div class="lr"><b class="f1" style="font-size:16px">Log out</b><svg class="ic s" style="color:var(--fnt)"><use href="#i-chev"/></svg></div>
+</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Settings, scrolled &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Settings</span><span style="width:44px"></span></div>
+<div>
+ <div class="sep" style="margin:0 0 12px"></div>
+ <div class="btn dg">Delete my account</div>
+ <div class="group" style="margin-top:12px"><span class="lbl">Privacy</span></div>
+ <div class="sm" style="padding:4px 0 8px;font-weight:600">Show me on boards as</div>
+ <div class="rw g6 wr"><span class="chip on">Maya R.</span><span class="chip">M.R.</span><span class="chip">Hidden</span></div>
+ <div class="fnt" style="padding:8px 0;color:var(--mut)">Boards never show your full last name, weights, tests, or check-ins.</div>
+ <div class="group"><span class="lbl">Your choices</span></div>
+ <div class="lr"><div class="f1"><b style="font-size:15px">Check-ins</b><div class="fnt">Log sleep, soreness, energy, and pain (yes/no).</div></div><span class="hit"><span class="tgl on"><i><svg class="ic s b" style="width:14px;height:14px"><use href="#i-check"/></svg></i></span></span></div>
+ <div class="lr"><div class="f1"><b style="font-size:15px">Share check-ins with my coach</b><div class="fnt">Your coach sees them. Teammates never do.</div></div><span class="hit"><span class="tgl on"><i><svg class="ic s b" style="width:14px;height:14px"><use href="#i-check"/></svg></i></span></span></div>
+ <div class="lr"><div class="f1"><b style="font-size:15px">Team boards</b><div class="fnt">Your name and effort can appear on team boards.</div></div><span class="hit"><span class="tgl"><i></i></span></span></div>
+ <div class="group"><span class="lbl">Your data</span></div>
+ <div class="sm mut" style="padding-bottom:4px">Your profile and team workouts sync with your team. Body weight and personal notes stay on this phone.</div>
+ <div class="sep" style="margin-top:20px;margin-bottom:12px"></div>
+ <div class="btn dg">Erase all data</div>
+</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Settings, scrolled &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Settings</span><span style="width:44px"></span></div>
+<div>
+ <div class="sep" style="margin:0 0 12px"></div>
+ <div class="btn dg">Delete my account</div>
+ <div class="group" style="margin-top:12px"><span class="lbl">Privacy</span></div>
+ <div class="sm" style="padding:4px 0 8px;font-weight:600">Show me on boards as</div>
+ <div class="rw g6 wr"><span class="chip on">Maya R.</span><span class="chip">M.R.</span><span class="chip">Hidden</span></div>
+ <div class="fnt" style="padding:8px 0;color:var(--mut)">Boards never show your full last name, weights, tests, or check-ins.</div>
+ <div class="group"><span class="lbl">Your choices</span></div>
+ <div class="lr"><div class="f1"><b style="font-size:15px">Check-ins</b><div class="fnt">Log sleep, soreness, energy, and pain (yes/no).</div></div><span class="hit"><span class="tgl on"><i><svg class="ic s b" style="width:14px;height:14px"><use href="#i-check"/></svg></i></span></span></div>
+ <div class="lr"><div class="f1"><b style="font-size:15px">Share check-ins with my coach</b><div class="fnt">Your coach sees them. Teammates never do.</div></div><span class="hit"><span class="tgl on"><i><svg class="ic s b" style="width:14px;height:14px"><use href="#i-check"/></svg></i></span></span></div>
+ <div class="lr"><div class="f1"><b style="font-size:15px">Team boards</b><div class="fnt">Your name and effort can appear on team boards.</div></div><span class="hit"><span class="tgl"><i></i></span></span></div>
+ <div class="group"><span class="lbl">Your data</span></div>
+ <div class="sm mut" style="padding-bottom:4px">Your profile and team workouts sync with your team. Body weight and personal notes stay on this phone.</div>
+ <div class="sep" style="margin-top:20px;margin-bottom:12px"></div>
+ <div class="btn dg">Erase all data</div>
+</div>
+</div>
+</div></figure>
+
+</div></section>
+
+<!-- ============================================================ 5. ONBOARDING -->
+<section class="sec"><h2>5. Onboarding (Cards, one card per step)</h2>
+<p>Two steps drawn: <b>Who are you?</b> (role) and <b>Where are you at?</b> (experience, team-joined variant, so no Time of year list). Each step is one screen with one set of option cards and one primary button; Back is a ghost button at the left. Selected is a 2 px ink outline plus a filled check, not tone alone. Option cards are 72 pt tall with a visible radio mark. No step counter, because no step has one today. The Log in and Create account screens are in part A, section 7. The wordmark and badge are placeholders and take no effects.</p>
+<div class="grid">
+
+<figure><figcaption>Step: role &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 0"><i class="logo" style="width:88px;height:88px"></i><div style="border:1.5px dashed var(--ctl);border-radius:6px;padding:8px 36px;font-size:12px;color:var(--fnt)">Wordmark asset</div></div>
+<div class="mut sm" style="text-align:center">Lifting and fuel built around your volleyball week.</div>
+<span class="lbl">Who are you?</span>
+<div class="oc on"><i class="tile"><svg class="ic"><use href="#i-bar"/></svg></i><div class="f1"><b>I'm an athlete or client</b><small>Build my program and track my progress</small></div><span class="rd on"><svg class="ic s b" style="width:14px;height:14px"><use href="#i-check"/></svg></span></div>
+<div class="oc"><i class="tile"><svg class="ic"><use href="#i-team"/></svg></i><div class="f1"><b>I'm a coach or trainer</b><small>Build programs and send them to players</small></div><span class="rd"></span></div>
+<div class="rw" style="margin-top:8px"><span class="btn g w">Back</span><span class="btn w" style="flex:2">Next</span></div>
+</div>
+</div></figure>
+
+<figure><figcaption>Step: role &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 0"><i class="logo" style="width:88px;height:88px"></i><div style="border:1.5px dashed var(--ctl);border-radius:6px;padding:8px 36px;font-size:12px;color:var(--fnt)">Wordmark asset</div></div>
+<div class="mut sm" style="text-align:center">Lifting and fuel built around your volleyball week.</div>
+<span class="lbl">Who are you?</span>
+<div class="oc on"><i class="tile"><svg class="ic"><use href="#i-bar"/></svg></i><div class="f1"><b>I'm an athlete or client</b><small>Build my program and track my progress</small></div><span class="rd on"><svg class="ic s b" style="width:14px;height:14px"><use href="#i-check"/></svg></span></div>
+<div class="oc"><i class="tile"><svg class="ic"><use href="#i-team"/></svg></i><div class="f1"><b>I'm a coach or trainer</b><small>Build programs and send them to players</small></div><span class="rd"></span></div>
+<div class="rw" style="margin-top:8px"><span class="btn g w">Back</span><span class="btn w" style="flex:2">Next</span></div>
+</div>
+</div></figure>
+
+<figure><figcaption>Step: experience &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="h1" style="padding-top:24px">Where are you at?</div>
+<span class="lbl">Lifting experience</span>
+<div class="oc"><div class="f1"><b>New to lifting</b><small>Less than 6 months of regular lifting</small></div><span class="rd"></span></div>
+<div class="oc on"><div class="f1"><b>Some experience</b><small>6 months to 2 years</small></div><span class="rd on"><svg class="ic s b" style="width:14px;height:14px"><use href="#i-check"/></svg></span></div>
+<div class="oc"><div class="f1"><b>Experienced</b><small>2+ years, comfortable with barbell lifts</small></div><span class="rd"></span></div>
+<div class="rw" style="margin-top:8px"><span class="btn g w">Back</span><span class="btn w" style="flex:2">Next</span></div>
+</div>
+</div></figure>
+
+<figure><figcaption>Step: experience &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="h1" style="padding-top:24px">Where are you at?</div>
+<span class="lbl">Lifting experience</span>
+<div class="oc"><div class="f1"><b>New to lifting</b><small>Less than 6 months of regular lifting</small></div><span class="rd"></span></div>
+<div class="oc on"><div class="f1"><b>Some experience</b><small>6 months to 2 years</small></div><span class="rd on"><svg class="ic s b" style="width:14px;height:14px"><use href="#i-check"/></svg></span></div>
+<div class="oc"><div class="f1"><b>Experienced</b><small>2+ years, comfortable with barbell lifts</small></div><span class="rd"></span></div>
+<div class="rw" style="margin-top:8px"><span class="btn g w">Back</span><span class="btn w" style="flex:2">Next</span></div>
+</div>
+</div></figure>
+
+</div></section>
+
+<!-- ============================================================ 6. READINESS -->
+<section class="sec"><h2>6. Readiness check (Cards, restyle only)</h2>
+<p>The daily check on Lift, drawn as it is today with the existing words; only the surface changes. The 1 to 5 scores are 44 pt cells with a control outline; the chosen score is filled. Check in stays disabled at 40% until all three scores and the pain answer are set (it is enabled here). It never changes the workout by itself. The saved state (&ldquo;Checked in&rdquo; card with Edit) and the first-time note keep their wording and take the same card style. Readiness data never reaches a board.</p>
+<div class="grid">
+
+<figure><figcaption>Readiness &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body">
+<div class="hd"><i class="logo"></i><div class="t"><div class="h1">Lift</div><div class="sub">Thursday, Dec 10 &middot; Maya</div></div><svg class="ic" style="color:var(--mut)"><use href="#i-gear"/></svg></div>
+<div class="card"><span class="lbl">How are you today?</span>
+ <div class="col" style="gap:6px"><div class="rw sp"><b>Sleep</b><span class="fnt">1 Bad &middot; 5 Great</span></div><div class="sg"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></div></div>
+ <div class="col" style="gap:6px"><div class="rw sp"><b>Soreness</b><span class="fnt">1 None &middot; 5 Very sore</span></div><div class="sg"><span>1</span><span class="on">2</span><span>3</span><span>4</span><span>5</span></div></div>
+ <div class="col" style="gap:6px"><div class="rw sp"><b>Energy</b><span class="fnt">1 Drained &middot; 5 Great</span></div><div class="sg"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></div></div>
+ <b>Anything hurting?</b>
+ <div class="rw g6"><span class="chip on">No</span><span class="chip">Yes</span></div>
+ <div class="fnt">Tell your coach, parent, or athletic trainer in person about any pain.</div>
+ <div class="btn">Check in</div>
+ <div class="fnt" style="font-size:12px">Your coach sees your check-ins. Teammates never do.</div>
+</div>
+<div class="card"><div class="rw sp"><span class="lbl">Today</span><span class="pill">Practice</span></div><div class="h2">Lower A</div></div>
+</div>
+<nav class="tabs"><div class="on"><svg class="ic"><use href="#i-bar"/></svg>Lift</div><div><svg class="ic"><use href="#i-fork"/></svg>Fuel</div><div><svg class="ic"><use href="#i-cal"/></svg>Plan</div><div><svg class="ic"><use href="#i-ball"/></svg>Progress</div></nav>
+</div></figure>
+
+<figure><figcaption>Readiness &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body">
+<div class="hd"><i class="logo"></i><div class="t"><div class="h1">Lift</div><div class="sub">Thursday, Dec 10 &middot; Maya</div></div><svg class="ic" style="color:var(--mut)"><use href="#i-gear"/></svg></div>
+<div class="card"><span class="lbl">How are you today?</span>
+ <div class="col" style="gap:6px"><div class="rw sp"><b>Sleep</b><span class="fnt">1 Bad &middot; 5 Great</span></div><div class="sg"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></div></div>
+ <div class="col" style="gap:6px"><div class="rw sp"><b>Soreness</b><span class="fnt">1 None &middot; 5 Very sore</span></div><div class="sg"><span>1</span><span class="on">2</span><span>3</span><span>4</span><span>5</span></div></div>
+ <div class="col" style="gap:6px"><div class="rw sp"><b>Energy</b><span class="fnt">1 Drained &middot; 5 Great</span></div><div class="sg"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></div></div>
+ <b>Anything hurting?</b>
+ <div class="rw g6"><span class="chip on">No</span><span class="chip">Yes</span></div>
+ <div class="fnt">Tell your coach, parent, or athletic trainer in person about any pain.</div>
+ <div class="btn">Check in</div>
+ <div class="fnt" style="font-size:12px">Your coach sees your check-ins. Teammates never do.</div>
+</div>
+<div class="card"><div class="rw sp"><span class="lbl">Today</span><span class="pill">Practice</span></div><div class="h2">Lower A</div></div>
+</div>
+<nav class="tabs"><div class="on"><svg class="ic"><use href="#i-bar"/></svg>Lift</div><div><svg class="ic"><use href="#i-fork"/></svg>Fuel</div><div><svg class="ic"><use href="#i-cal"/></svg>Plan</div><div><svg class="ic"><use href="#i-ball"/></svg>Progress</div></nav>
+</div></figure>
+
+</div></section>
+
+<!-- ============================================================ 7. PICK YOUR RACK -->
+<section class="sec"><h2>7. Athlete: Pick your rack (F67)</h2>
+<p>New card on Today, in the rack slot, above the session card (the pain card still sits on top). Each rack is a 56 pt row, the whole row is the target. A full rack shows the word <b>Full</b> in muted text and is not tappable; it is also announced as full. Tapping a rack saves at once and the card becomes &ldquo;You&rsquo;re on Rack 2&rdquo;. Only counts show, never names of who picked, never who has not picked, and nothing about who is here. The word check-in is not used. The board shows nothing new. With the flag off the card does not render.</p>
+<div class="grid">
+
+<figure><figcaption>Pick your rack &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body">
+<div class="hd"><i class="logo"></i><div class="t"><div class="h1">Lift</div><div class="sub">Thursday, Dec 10 &middot; Maya</div></div><svg class="ic" style="color:var(--mut)"><use href="#i-gear"/></svg></div>
+<div class="card" style="gap:6px"><div class="h2">Pick your rack</div><div class="mut sm">Choose where you'll lift today.</div>
+ <div style="margin-top:6px">
+  <div class="pk" style="border-top:0"><span class="f1" style="font:600 20px var(--ui);color:var(--mut)">Rack 1</span><span style="font:600 15px var(--ui);color:var(--fnt)">Full</span></div>
+  <div class="pk"><span class="f1" style="font:600 20px var(--ui)">Rack 2</span><span class="mut" style="font:600 15px var(--ui)">3 / 4</span><svg class="ic s" style="color:var(--fnt)"><use href="#i-chev"/></svg></div>
+  <div class="pk"><span class="f1" style="font:600 20px var(--ui)">Rack 3</span><span class="mut" style="font:600 15px var(--ui)">1 / 4</span><svg class="ic s" style="color:var(--fnt)"><use href="#i-chev"/></svg></div>
+  <div class="pk"><span class="f1" style="font:600 20px var(--ui)">Rack 4</span><span class="mut" style="font:600 15px var(--ui)">0 / 4</span><svg class="ic s" style="color:var(--fnt)"><use href="#i-chev"/></svg></div>
+ </div></div>
+<div class="card"><div class="rw sp"><span class="lbl">Today</span><span class="pill">Practice</span></div><div class="h2">Lower A</div><div class="mut sm">Squat and hinge</div><div class="rw g6"><span class="pill">Strength</span><span class="pill">45 min</span></div></div>
+</div>
+<nav class="tabs"><div class="on"><svg class="ic"><use href="#i-bar"/></svg>Lift</div><div><svg class="ic"><use href="#i-fork"/></svg>Fuel</div><div><svg class="ic"><use href="#i-cal"/></svg>Plan</div><div><svg class="ic"><use href="#i-ball"/></svg>Progress</div></nav>
+</div></figure>
+
+<figure><figcaption>Pick your rack &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body">
+<div class="hd"><i class="logo"></i><div class="t"><div class="h1">Lift</div><div class="sub">Thursday, Dec 10 &middot; Maya</div></div><svg class="ic" style="color:var(--mut)"><use href="#i-gear"/></svg></div>
+<div class="card" style="gap:6px"><div class="h2">Pick your rack</div><div class="mut sm">Choose where you'll lift today.</div>
+ <div style="margin-top:6px">
+  <div class="pk" style="border-top:0"><span class="f1" style="font:600 20px var(--ui);color:var(--mut)">Rack 1</span><span style="font:600 15px var(--ui);color:var(--fnt)">Full</span></div>
+  <div class="pk"><span class="f1" style="font:600 20px var(--ui)">Rack 2</span><span class="mut" style="font:600 15px var(--ui)">3 / 4</span><svg class="ic s" style="color:var(--fnt)"><use href="#i-chev"/></svg></div>
+  <div class="pk"><span class="f1" style="font:600 20px var(--ui)">Rack 3</span><span class="mut" style="font:600 15px var(--ui)">1 / 4</span><svg class="ic s" style="color:var(--fnt)"><use href="#i-chev"/></svg></div>
+  <div class="pk"><span class="f1" style="font:600 20px var(--ui)">Rack 4</span><span class="mut" style="font:600 15px var(--ui)">0 / 4</span><svg class="ic s" style="color:var(--fnt)"><use href="#i-chev"/></svg></div>
+ </div></div>
+<div class="card"><div class="rw sp"><span class="lbl">Today</span><span class="pill">Practice</span></div><div class="h2">Lower A</div><div class="mut sm">Squat and hinge</div><div class="rw g6"><span class="pill">Strength</span><span class="pill">45 min</span></div></div>
+</div>
+<nav class="tabs"><div class="on"><svg class="ic"><use href="#i-bar"/></svg>Lift</div><div><svg class="ic"><use href="#i-fork"/></svg>Fuel</div><div><svg class="ic"><use href="#i-cal"/></svg>Plan</div><div><svg class="ic"><use href="#i-ball"/></svg>Progress</div></nav>
+</div></figure>
+
+<figure><figcaption>Pick your rack states &middot; picked, rack filled, every rack full<span class="hint"><br>Dark first, light second. Offline, save error and locked states use the F67b strings in the same card.</span></figcaption>
+<div class="strip">
+<div class="sm2 d"><div class="card" style="gap:4px"><div class="h2">You're on Rack 2</div><div class="mut sm">with 2 teammates</div><span class="und">Change</span></div><div class="card" style="gap:4px"><div class="h2">Pick your rack</div><div class="pk" style="border-top:0"><span class="f1" style="font:600 18px var(--ui)">Rack 2</span><span class="mut sm">3 / 4</span></div><div class="sm" style="color:var(--err)">Rack 2 just filled. Pick another.</div></div><div class="card" style="gap:4px"><div class="h2">Pick your rack</div><div class="mut sm">All racks are full. Your coach will place you.</div></div></div>
+<div class="sm2 l"><div class="card" style="gap:4px"><div class="h2">You're on Rack 2</div><div class="mut sm">with 2 teammates</div><span class="und">Change</span></div><div class="card" style="gap:4px"><div class="h2">Pick your rack</div><div class="pk" style="border-top:0"><span class="f1" style="font:600 18px var(--ui)">Rack 2</span><span class="mut sm">3 / 4</span></div><div class="sm" style="color:var(--err)">Rack 2 just filled. Pick another.</div></div><div class="card" style="gap:4px"><div class="h2">Pick your rack</div><div class="mut sm">All racks are full. Your coach will place you.</div></div></div>
+</div></figure>
+
+</div></section>
+
+<!-- ============================================================ 8. COACH RACKS -->
+<section class="sec"><h2>8. Coach racks: search, No rack, Place (F66)</h2>
+<p>Logbook. Search is pinned at the top and filters every group as you type; the No rack group sits first and stays even at 0. Rows are 44 pt with a hairline, the board name left, position and level chips right (a dashed chip means the level is not confirmed); levels and positions show to the coach only. Tap a row to select it (2 px ink outline plus a check), then tap Place on a rack; the current group's button reads &ldquo;Here&rdquo;. Drag stays on web and the move sheet stays on phone. &ldquo;Rack size&rdquo; replaces &ldquo;Max per rack&rdquo; (Ryan, Dec 9); the over-size line is not drawn because its wording is open. Racks reach the board only as the existing rack grouping.</p>
+<div class="grid">
+
+<figure><figcaption>Coach racks &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Racks</span><span class="btn s sm">Fill racks</span></div>
+<div class="rw"><div class="fld"><span class="rw g6 fnt"><svg class="ic s"><use href="#i-search"/></svg>Find an athlete</span></div></div>
+<div class="rw sp"><span class="rw g6"><span class="sm mut">Rack size</span><span class="btn g sm" style="width:44px;padding:0" aria-label="Fewer"><svg class="ic s b"><use href="#i-minus"/></svg></span><b style="min-width:16px;text-align:center">4</b><span class="btn g sm" style="width:44px;padding:0" aria-label="More"><svg class="ic s b"><use href="#i-plus"/></svg></span></span><span class="sm mut">3 of 8 have no rack</span></div>
+<div class="note rw sp"><span>Placing Jordan M. Tap Place on a rack.</span><span class="und" style="font-weight:600">Cancel</span></div>
+<div>
+ <div class="group" style="margin-top:0"><span class="lbl">No rack <span class="pill">3</span></span><span class="btn g sm">Here</span></div>
+ <div class="rr sel"><b class="f1" style="font-size:15px">Jordan M.</b><span class="pill">Outside</span><span class="pill">Int</span><svg class="ic s b"><use href="#i-check"/></svg></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Riley K.</b><span class="pill">Libero</span><span class="pill">Int</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Emma W.</b><span class="pill">Middle</span><span class="pill dz">Beg</span></div>
+ <div class="group"><span class="lbl">Rack 1 &middot; 3 / 4</span><span class="btn g sm">Place</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Chloe P.</b><span class="pill">Outside</span><span class="pill">Int</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Sam K.</b><span class="pill">Outside</span><span class="pill">Int</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Dani W.</b><span class="pill">Middle</span><span class="pill">Beg</span></div>
+ <div class="group"><span class="lbl">Rack 2 &middot; 2 / 4</span><span class="btn g sm">Place</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Lee C.</b><span class="pill">Middle</span><span class="pill">Int</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Priya S.</b><span class="pill">Libero</span><span class="pill">Beg</span></div>
+</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Coach racks &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Racks</span><span class="btn s sm">Fill racks</span></div>
+<div class="rw"><div class="fld"><span class="rw g6 fnt"><svg class="ic s"><use href="#i-search"/></svg>Find an athlete</span></div></div>
+<div class="rw sp"><span class="rw g6"><span class="sm mut">Rack size</span><span class="btn g sm" style="width:44px;padding:0" aria-label="Fewer"><svg class="ic s b"><use href="#i-minus"/></svg></span><b style="min-width:16px;text-align:center">4</b><span class="btn g sm" style="width:44px;padding:0" aria-label="More"><svg class="ic s b"><use href="#i-plus"/></svg></span></span><span class="sm mut">3 of 8 have no rack</span></div>
+<div class="note rw sp"><span>Placing Jordan M. Tap Place on a rack.</span><span class="und" style="font-weight:600">Cancel</span></div>
+<div>
+ <div class="group" style="margin-top:0"><span class="lbl">No rack <span class="pill">3</span></span><span class="btn g sm">Here</span></div>
+ <div class="rr sel"><b class="f1" style="font-size:15px">Jordan M.</b><span class="pill">Outside</span><span class="pill">Int</span><svg class="ic s b"><use href="#i-check"/></svg></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Riley K.</b><span class="pill">Libero</span><span class="pill">Int</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Emma W.</b><span class="pill">Middle</span><span class="pill dz">Beg</span></div>
+ <div class="group"><span class="lbl">Rack 1 &middot; 3 / 4</span><span class="btn g sm">Place</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Chloe P.</b><span class="pill">Outside</span><span class="pill">Int</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Sam K.</b><span class="pill">Outside</span><span class="pill">Int</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Dani W.</b><span class="pill">Middle</span><span class="pill">Beg</span></div>
+ <div class="group"><span class="lbl">Rack 2 &middot; 2 / 4</span><span class="btn g sm">Place</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Lee C.</b><span class="pill">Middle</span><span class="pill">Int</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Priya S.</b><span class="pill">Libero</span><span class="pill">Beg</span></div>
+</div>
+</div>
+</div></figure>
+
+</div></section>
+
+<!-- ============================================================ 9. PAUSED -->
+<section class="sec"><h2>9. Paused: coach clock and athlete countdown (F65)</h2>
+<p><b>Coach.</b> The clock bar while paused: the bar line reads &ldquo;Paused at 0:42&rdquo;, the frozen number carries the label Paused (both, so a frozen number is never the only signal), Resume is the primary button and does not fade, Rotate now is disabled with &ldquo;Resume to rotate.&rdquo;. <b>Athlete.</b> The countdown line reads &ldquo;Paused &middot; 0:42 &rarr; Position 4 (Dead Bug)&rdquo; with &ldquo;Your coach paused the clock.&rdquo; under it; the ring is frozen and the number stays inside. The set rows and Done stay usable, because Pause holds the clock and not the athlete's logging. Nothing animates while paused, and nothing about why or how long reaches the board. With the flag off none of this renders. The board's paused view (the word PAUSED and a frozen number) is as in F65b and is not redrawn here.</p>
+<div class="grid">
+
+<figure><figcaption>Coach clock, paused &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Varsity</span><span style="width:44px"></span></div>
+<div class="card" style="align-items:center;gap:8px">
+ <span class="sm mut" style="text-align:center">Rack rotation &middot; B &middot; Round 2 of 4 &middot; Paused at 0:42</span>
+ <span class="lbl rw g6"><svg class="ic s b"><use href="#i-pause"/></svg>Paused</span>
+ <div class="num xl">0:42</div>
+ <div class="btn lg" style="width:100%">Resume</div>
+ <div class="rw" style="width:100%;gap:8px"><span class="btn g sm f1" style="opacity:.55;padding:0">Rotate now</span><span class="btn g sm f1" style="padding:0">+15 s</span><span class="btn g sm f1" style="padding:0">End block</span></div>
+ <div class="fnt" style="width:100%">Resume to rotate.</div>
+</div>
+<div>
+ <div class="group" style="margin-top:0"><span class="lbl">Rack 1 &middot; 2 / 4</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Chloe P.</b></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Sam K.</b></div>
+ <div class="group"><span class="lbl">Rack 2 &middot; 2 / 4</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Lee C.</b></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Priya S.</b></div>
+</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Coach clock, paused &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back"><svg class="ic"><use href="#i-back"/></svg>Back</span><span class="h1" style="font-size:16px">Varsity</span><span style="width:44px"></span></div>
+<div class="card" style="align-items:center;gap:8px">
+ <span class="sm mut" style="text-align:center">Rack rotation &middot; B &middot; Round 2 of 4 &middot; Paused at 0:42</span>
+ <span class="lbl rw g6"><svg class="ic s b"><use href="#i-pause"/></svg>Paused</span>
+ <div class="num xl">0:42</div>
+ <div class="btn lg" style="width:100%">Resume</div>
+ <div class="rw" style="width:100%;gap:8px"><span class="btn g sm f1" style="opacity:.55;padding:0">Rotate now</span><span class="btn g sm f1" style="padding:0">+15 s</span><span class="btn g sm f1" style="padding:0">End block</span></div>
+ <div class="fnt" style="width:100%">Resume to rotate.</div>
+</div>
+<div>
+ <div class="group" style="margin-top:0"><span class="lbl">Rack 1 &middot; 2 / 4</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Chloe P.</b></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Sam K.</b></div>
+ <div class="group"><span class="lbl">Rack 2 &middot; 2 / 4</span></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Lee C.</b></div>
+ <div class="rr"><b class="f1" style="font-size:15px">Priya S.</b></div>
+</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Athlete countdown, paused &middot; dark</figcaption>
+<div class="ph d"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back">Close</span><span class="h1" style="font-size:16px">Lower A</span><i class="logo" style="width:32px;height:32px"></i></div>
+<div class="card"><div class="rw"><div class="ring"><svg viewBox="0 0 72 72"><circle class="tr" cx="36" cy="36" r="30"/><circle class="f" cx="36" cy="36" r="30"/></svg><span>0:42</span></div>
+ <div class="f1 col" style="gap:4px"><b class="rw g6" style="font-size:15px"><svg class="ic s b" aria-hidden="true"><use href="#i-pause"/></svg><span>Paused &middot; 0:42 &rarr; Position 4 (Dead Bug)</span></b><span class="fnt" style="color:var(--mut)">Your coach paused the clock.</span></div></div></div>
+<div class="card">
+ <span class="lbl">Position 3</span>
+ <div class="rw sp"><span style="font:600 24px/1.2 var(--ui)">Split Squat</span></div>
+ <div style="font-weight:600">3 &times; 8</div>
+ <div class="srow"><span class="sc on"><svg class="ic b" style="width:20px;height:20px"><use href="#i-check"/></svg></span><span class="fld">8</span></div>
+ <div class="srow"><span class="sc cur">2</span><span class="fld">8</span></div>
+ <div class="srow"><span class="sc">3</span><span class="fld">8</span></div>
+</div>
+<div class="btn lg">Done</div>
+</div>
+</div></figure>
+
+<figure><figcaption>Athlete countdown, paused &middot; light</figcaption>
+<div class="ph l"><div class="sb"><span>9:41</span><span>100%</span></div>
+<div class="body nt">
+<div class="rw sp"><span class="back">Close</span><span class="h1" style="font-size:16px">Lower A</span><i class="logo" style="width:32px;height:32px"></i></div>
+<div class="card"><div class="rw"><div class="ring"><svg viewBox="0 0 72 72"><circle class="tr" cx="36" cy="36" r="30"/><circle class="f" cx="36" cy="36" r="30"/></svg><span>0:42</span></div>
+ <div class="f1 col" style="gap:4px"><b class="rw g6" style="font-size:15px"><svg class="ic s b" aria-hidden="true"><use href="#i-pause"/></svg><span>Paused &middot; 0:42 &rarr; Position 4 (Dead Bug)</span></b><span class="fnt" style="color:var(--mut)">Your coach paused the clock.</span></div></div></div>
+<div class="card">
+ <span class="lbl">Position 3</span>
+ <div class="rw sp"><span style="font:600 24px/1.2 var(--ui)">Split Squat</span></div>
+ <div style="font-weight:600">3 &times; 8</div>
+ <div class="srow"><span class="sc on"><svg class="ic b" style="width:20px;height:20px"><use href="#i-check"/></svg></span><span class="fld">8</span></div>
+ <div class="srow"><span class="sc cur">2</span><span class="fld">8</span></div>
+ <div class="srow"><span class="sc">3</span><span class="fld">8</span></div>
+</div>
+<div class="btn lg">Done</div>
+</div>
+</div></figure>
+
+</div></section>
+
+</body>
+</html>

@@ -1,6 +1,6 @@
 ---
 name: retro
-description: After a release ships, turn what went wrong or took too long into small edits to the agents, skills and CLAUDE.md, so the team improves each release. Use when Ryan says "retro" or after a deploy is approved.
+description: After a release ships, turn what went wrong or took too long into small edits to the agents, skills and CLAUDE.md, so the setup improves each release. Use when Ryan says "retro" or after a deploy is approved.
 ---
 
 1. Read `reports/<version>-acceptance.md`, the `CHANGELOG.md` entry, and `git log` for the release branch. Note failures, rework, founder overrides, and anything the docs had to settle twice.

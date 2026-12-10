@@ -1,5 +1,5 @@
 # Approach: Training Safety Guidelines
-Owner: Training Content / Sports Science (02) · **v1.6** · Approved by Ryan, Wed Dec 9, 2026 (2.5.0 Y1–Y5) · Thu Dec 10 (Y3 threshold 10, Y4 any rack)
+Owner: Training Content / Sports Science (02) · **v1.6** · Approved by Ryan, Wed Dec 9, 2026 (2.5.0 Y1–Y5) · Thu Dec 10 (Y3: minor teams, over 10 on racks; Y4 any rack)
 Status: **v1.6 approved by Ryan, Dec 9, 2026** (v1.5 was the draft for founder approval). Items marked **[Pro review]** need a certified professional before the 2027 App Store launch (§9).
 Built against: v2.0 code (`src/lib/generator.ts`, `progression.ts`, `exercises.ts`, `team.tsx`, `session.tsx`), decisions D-005, D-007, D-013 to D-026, and specs `v2.1-soft-launch.md` (pass 1), `v2.1-pass-2.md`, and `rack-groups.md` (v2.2).
 
@@ -210,9 +210,9 @@ Under the cards, a link **"See the full checklist"** opens the technique tables 
 - **Rack size with athlete picks (v1.6, 2.5.0):**
   - **Y1:** for a team with a minor, the coach-set Rack size **defaults to 4**, with the hint "Suggested: 3 per bar." on the coach's racks screen. The coach can still save 5 or more; the hint is information, never a block.
   - **Y2:** on a day with a load test, the default Rack size is **3**, and the rack-picking screen uses it. The coach can change it.
-  - **Y3:** a coach-only line on the racks screen once today's count passes 10 (Ryan, Dec 10): "Suggested: one coach for up to 15 high school athletes, or 10 in middle school." No block, nothing stored or sent.
+  - **Y3:** a coach-only line on the racks screen on teams with a minor only, once the number of athletes on a rack today (picks plus placements) passes 10 (Ryan, Dec 10): "Suggested: one coach for up to 15 high school athletes, or 10 in middle school." No block, nothing stored or sent.
   - **Y4:** on the coach's racks screen only, a marker on any rack where everyone placed is a beginner (Ryan, Dec 10: racks don't record equipment): "All beginners: check this rack." Never on athlete phones, the board, the pick card or rack labels (G-4). Under athlete picking the balanced mix runs only on Fill racks and Shuffle everyone, so this marker covers the rule above.
-  - **Y5:** a late arrival when every rack is full: the coach places them. A rack never goes over its size on its own. If the coach puts a 5th athlete on a barbell rack for a team with a minor, the Y1 hint shows.
+  - **Y5:** a late arrival when every rack is full: the coach places them. A rack never goes over its size on its own. If the coach puts a 5th athlete on a rack for a team with a minor, the Y1 hint shows.
   - Basis (named here only, never in app copy): NSCA Standards & Guidelines 2018, Guideline 3.1; NSCA Site Evaluation Worksheet, Guideline 3.1c; internal testing protocol (§4a).
 
 ## 7. Copy vocabulary (Training Content + Legal)

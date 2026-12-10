@@ -3,7 +3,7 @@ Owner: UX/UI Design · v1.0 · Thu Dec 10, 2026
 Approved by Ryan, Thu Dec 10, 2026.
 Source of truth for the 2.5.0 screens, so Claude Code builds these and doesn't design its own. Where this doc and the hand-off (`handoffs/v2.5.0.md`) differ, the hand-off wins.
 Built from:
-- `proposals/2.5.0-README.md` (Ryan's answers, rounds 1 to 4, Dec 10) and `proposals/2.4.5-README.md` (Ryan's answers and Legal rulings, Dec 9)
+- `proposals/2.5.0-README.md` (Ryan's answers, rounds 1 to 6, Dec 10) and `proposals/2.4.5-README.md` (Ryan's answers and Legal rulings, Dec 9)
 - `proposals/2.4.5-flows.md` F65 to F67 (2.4.5 requests 1 to 3 fold into 2.5.0; its F68 to F69 are retired and replaced by F70 to F80)
 - `proposals/2.5.0-flows.md` F70 to F80 and F-C
 - `docs/design/user-flows-planner-v3.md` v1.3 (F55, F63, F64), `docs/design/user-flows.md` (F9, F17, F18), `docs/design/user-flows-training-v3.md` (F54, F55), `docs/copy/brand-guide.md` §6 (changed Dec 10)
@@ -147,6 +147,7 @@ RACK 2 · 3 / 4                                 [Place]
 - **Place button:** outlined, 44 pt, on every group header, outline in `borderControl` (3:1).
 - **Rack size:** a team default stepper, and each rack header's overflow menu has **Set rack size for this rack**. Default 4 for teams with minors, 3 on load-test days. Stepper buttons are named "Fewer" and "More" for screen readers.
 - **Range (Ryan, Dec 10):** 1 to 6. Default 4 for adult-only teams too.
+- **Coach-only hints (Y1, Y3, Y4, Y5):** on this screen only, as `docs/specs/v2.5.0.md` Part B and §New strings define them (e.g. "Suggested: 3 per bar.", "All beginners: check this rack."). Never on athlete phones, the board, the pick card or rack labels.
 
 ### F66b. Tap to place
 1. Tap an athlete row. It is selected (2 px ink outline plus a check, not colour alone) and a bar appears under the search: "Placing Jordan M. Tap Place on a rack." with **Cancel**.
@@ -186,7 +187,7 @@ RACK 2 · 3 / 4                                 [Place]
 - [ ] Drag still works on web; the move sheet still works on phone.
 - [ ] Rows 44 pt, hairline; chips and Place outlines pass 3:1.
 - [ ] Fill racks touches only No rack; Shuffle everyone asks first.
-- [ ] No athlete or board surface shows levels, positions, No rack counts, rack size or "Over the rack size."
+- [ ] No athlete or board surface shows levels, positions, No rack counts, the over-size line or any Y-hint.
 - [ ] No roll call, rebalance preview or Confirm step (F64) renders.
 
 ---
@@ -567,3 +568,5 @@ Old values replaced: muted `#6B7078` (3.95 on Carbon, 3.38 on Graphite, 4.45 on 
 - **Start:** straight from the coach racks screen. Its Start button starts the clock and closes picking. The board keeps its pre-start screen. F64 does not render.
 - **Build with Rack rotation:** makes empty racks with names only. Each day starts empty with those names.
 - **Flag turned off mid-pause:** clients ignore `paused_at` and the coach restarts the block.
+- **2.4.3 Start screen** (`src/app/start/[teamId].tsx`, round 6): keeps Who's here (coach's device only) and Start, and drops its build-racks-from-Who's-here step. The racks screen's Start opens it. Late arrivals join the smallest rack with room, else the coach places them.
+- **Pick deletion** (round 6): past-day picks never show and are deleted on the team's next rack use; no scheduled job.

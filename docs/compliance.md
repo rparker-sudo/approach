@@ -555,4 +555,4 @@ Legal calls made by Ryan for 2.5.0 (`proposals/2.4.5-README.md`, Dec 9; `proposa
 
 12. **A minor whose parent consent isn't recorded yet can't pick a rack** (Ryan, Dec 10). No pick card shows, and the coach places them. No pick is written for them.
 
-**Lawyer note:** Ryan may want a lawyer to review the minors' rack-pick rulings (1, 3, 6) and the Fuel line (8) before launch, since both concern or show to minors.
+**Lawyer note:** Ryan may want a lawyer to review the minors' rack-pick rulings (1, 3, 6, 12) and the Fuel line (8) before launch, since both concern or show to minors.

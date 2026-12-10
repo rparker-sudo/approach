@@ -2,7 +2,7 @@
 Owner: Training Content / Sports Science (02) · v1.0 · Approved by Ryan, Thu Dec 10, 2026
 Source: `proposals/2.5.0-training.md` §1, with Ryan's answers in `proposals/2.5.0-README.md` (rounds 2 and 3). Spec: `docs/specs/v2.5.0.md` Part E.
 
-**Display only.** Every item formats text the app already has. No new field, table or program JSON key; `resolveSession` output is unchanged (G-1); nothing goes on boards (G-4). No catalog, scheme, progression or youth-limit change. Sources are named in the proposal only, never in app copy. No medical, injury-prevention or results claim (G-6).
+**Display only.** Every item formats text the app already has. No new field, table or program JSON key; `resolveSession` output is unchanged (G-1); nothing goes on boards (G-4). No catalog, scheme, progression or youth-limit change (Part E only; the S1/S2 scheme changes are spec Part F, `adult-goals.md` v1.1). Sources are named in the proposal only, never in app copy. No medical, injury-prevention or results claim (G-6).
 
 | # | What athletes and clients see | Rule |
 |---|---|---|

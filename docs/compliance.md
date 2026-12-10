@@ -1,5 +1,5 @@
 # Compliance: Hard Rules (v2.2 live → 2.2.1 + marketing site → 2.3.0 trainer mode)
-Owner: Legal & Compliance (07) · Updated Thu Nov 19, 2026 (2.4.0 build rulings; 2.4.1 check; 2.4.2 check) · Not legal advice. **No attorney has reviewed this (TM-6). Legal still recommends one before any minor signs, and before the trainer's first client.**
+Owner: Legal & Compliance (07) · Updated Thu Nov 19, 2026 (2.4.0 build rulings; 2.4.1 check; 2.4.2 check); 2.5.0 rulings approved by Ryan, Thu Dec 10, 2026 · Not legal advice. **No attorney has reviewed this (TM-6). Legal still recommends one before any minor signs, and before the trainer's first client.**
 Source of truth: Approach project → `legal/compliance-v2.1.md`. `legal/data-requirements.md` holds the long-range rules for a public launch. This file is the subset that applies **now**. Every MUST is tested. Sections marked **v2.2** are new for Product's `product/specs/v2.2.md` (pass 1 unless noted).
 
 **Changes on 11/10:**
@@ -534,3 +534,25 @@ Not legal advice; no attorney or CSCS review.
 - Re-check `product/specs/training-v3.md` against § Training v3 review once Product saves it.
 - 2.4.0: confirm the keyed-hash fix (#2) and the Terms version bump (#7) in the acceptance report.
 - 2.4.2: Training/UX to change "Ends fresh" (recommended); check the acceptance report's schema diff and claim-word search.
+
+## 2.5.0 rulings (Ryan, Dec 9–10, 2026)
+Legal calls made by Ryan for 2.5.0 (`proposals/2.4.5-README.md`, Dec 9; `proposals/2.5.0-README.md`, Dec 10). Spec: `docs/specs/v2.5.0.md`. Not legal advice; no attorney has reviewed these.
+
+**Dec 9 (2.4.5 requests, folded into 2.5.0)**
+1. **New server data approved (G-5):** `paused_at` on `station_runs` and `rack_clocks`; `day` and rack size on `rack_groups`; a team default rack size; athlete rack picks, never shown after their day and deleted on the team's next rack use (amended by Ryan, Dec 10); the rack count function; day-aware `save_racks` and `my_rack`. Nothing else. Functions are for that team's members only, with execute revoked from `public` and `anon`.
+2. **Rack clocks (replaces the "coach writes" wording in § 2.4.0 build rulings, item 5):** athletes go at their own pace, so each rack's clock can be started from an athlete's phone, as built. A coach clock overrides the rack clocks: when the coach runs, pauses or resumes the room clock, every rack follows it. An athlete's write must not overwrite a paused clock.
+3. **Names on racks** follow the board-name rules: only athletes with board consent who aren't hidden, in the team's board-name format; anyone else shows as "Athlete". Unplaced athletes are never listed to teammates.
+4. **Training hints name no source,** for example "Suggested: 3 per bar."
+5. **Beginner marker:** coach's screen only. Within § Level item 5, because the coach already sees levels. Never on the board, athlete phones or rack labels.
+6. **Rack picks and presence:** a pick never marks Who's here; Who's here stays on the coach's device and never reaches `attendance`. Picks are never shown after their day and are deleted the next time that team's racks are used (Ryan, Dec 10: no scheduled job; a team that stops using racks keeps its last day's picks on the server until its next use). Ryan's position: existing team consent covers picks, with no new box.
+7. **Labels:** "Pick your rack", "Paused" and "Rack size" (not "max").
+
+**Dec 10 (2.5.0)**
+8. **Fuel:** general food-timing copy is allowed on Fuel ("Carbs before, protein after."), never with amounts, goals or body weight.
+9. **Board "Strength check ✓":** a check mark alone is acceptable. Unchanged by 2.5.0.
+10. **"Scan to check in"** (board, 2.4.3) is left as is.
+11. **Training P1 and P3 wording allowed:** "RPE 7 · about 3 reps left" (always "about", never an exact count) and "Max effort · every rep fast" with the speed explainer shown by default.
+
+12. **A minor whose parent consent isn't recorded yet can't pick a rack** (Ryan, Dec 10). No pick card shows, and the coach places them. No pick is written for them.
+
+**Lawyer note:** Ryan may want a lawyer to review the minors' rack-pick rulings (1, 3, 6) and the Fuel line (8) before launch, since both concern or show to minors.

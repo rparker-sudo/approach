@@ -1,7 +1,9 @@
 # Approach: Training Safety Guidelines
-Owner: Training Content / Sports Science (02) · **v1.5** · Wed Nov 18, 2026
-Status: **Draft v1.5 for founder approval.** Items marked **[Pro review]** need a certified professional before the 2027 App Store launch (§9).
+Owner: Training Content / Sports Science (02) · **v1.6** · Approved by Ryan, Wed Dec 9, 2026 (2.5.0 Y1–Y5) · Thu Dec 10 (Y3 threshold 10, Y4 any rack)
+Status: **v1.6 approved by Ryan, Dec 9, 2026** (v1.5 was the draft for founder approval). Items marked **[Pro review]** need a certified professional before the 2027 App Store launch (§9).
 Built against: v2.0 code (`src/lib/generator.ts`, `progression.ts`, `exercises.ts`, `team.tsx`, `session.tsx`), decisions D-005, D-007, D-013 to D-026, and specs `v2.1-soft-launch.md` (pass 1), `v2.1-pass-2.md`, and `rack-groups.md` (v2.2).
+
+> **Changes in v1.6 (Dec 9, 2026, approved by Ryan; ships in 2.5.0, `proposals/2.4.5-training.md` Y1–Y5):** §6 adds the coach-set Rack size defaults (4 for teams with a minor, 3 on load-test days), the "Suggested: 3 per bar." hint, a coach-only supervision-ratio line, a coach-only beginner marker, and the late-arrival rule. All are hints computed on the coach's device: no new field, never a block (coach freedom, program-design §10). App copy names no source (Legal ruling, Dec 9).
 
 > **Changes in v1.5 (11/18, founder direction):** Approach's programming is now designed at a college level (`content/program-design.md`, `exercise-catalog-v3.md`, `programs/warmups.md`). **Coach freedom:** limits in this doc constrain **Approach-generated programs and suggestions only**; coaches who build or edit workouts have full control (program-design §10). Changed here: R2 and R6 status, §2a step 7, §4 depth jumps, §10.
 
@@ -205,6 +207,13 @@ Under the cards, a link **"See the full checklist"** opens the technique tables 
 | **Testing day (any station)** | **2–3** | The coach must watch every load-test attempt |
 
 - With "Balanced mix" auto-assign, a beginner shouldn't be alone at a barbell rack without an intermediate or advanced partner. The spec's balanced-mix aim already does this when the roster allows.
+- **Rack size with athlete picks (v1.6, 2.5.0):**
+  - **Y1:** for a team with a minor, the coach-set Rack size **defaults to 4**, with the hint "Suggested: 3 per bar." on the coach's racks screen. The coach can still save 5 or more; the hint is information, never a block.
+  - **Y2:** on a day with a load test, the default Rack size is **3**, and the rack-picking screen uses it. The coach can change it.
+  - **Y3:** a coach-only line on the racks screen once today's count passes 10 (Ryan, Dec 10): "Suggested: one coach for up to 15 high school athletes, or 10 in middle school." No block, nothing stored or sent.
+  - **Y4:** on the coach's racks screen only, a marker on any rack where everyone placed is a beginner (Ryan, Dec 10: racks don't record equipment): "All beginners: check this rack." Never on athlete phones, the board, the pick card or rack labels (G-4). Under athlete picking the balanced mix runs only on Fill racks and Shuffle everyone, so this marker covers the rule above.
+  - **Y5:** a late arrival when every rack is full: the coach places them. A rack never goes over its size on its own. If the coach puts a 5th athlete on a barbell rack for a team with a minor, the Y1 hint shows.
+  - Basis (named here only, never in app copy): NSCA Standards & Guidelines 2018, Guideline 3.1; NSCA Site Evaluation Worksheet, Guideline 3.1c; internal testing protocol (§4a).
 
 ## 7. Copy vocabulary (Training Content + Legal)
 | Don't say | Say |

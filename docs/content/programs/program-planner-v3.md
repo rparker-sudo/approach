@@ -1,5 +1,5 @@
 # Program Planner v3: Program Length, Rack-Aware Sessions, Coaching Detail
-Owner: Training Content / Sports Science (02) · v1.0 · Fri Nov 20, 2026
+Owner: Training Content / Sports Science (02) · v1.1 · Approved by Ryan, Wed Dec 9, 2026 (2.5.0 Y1: rack sizes for minors, §2a/§2b) · Dec 10, 2026 (§2a: Build saves empty named racks)
 Status: **Draft for founder approval → next release after 2.4.1. Unreviewed by a CSCS** (accepted risk D-059).
 Founder requests (11/20): (0) **the workout style is asked during setup or suggested from the equipment and number of racks** (§2a); (1) generated workouts should match the planning, detail, and efficiency of the example workout Ryan shared on 11/18 (`program-design.md` §4b); (2) the builder should take the coach's limits and **build the best program for a set period: start and end dates, or a number of weeks.**
 Builds on: `program-design.md` (§2–§9, §4a session length, §4b rack rotation), `programs/home-and-mobility-v3.md`, `generator-v3-rulings.md` v1.1, `programs/warmups.md` v1.1, `programs/testing-day-checklist.md` Part 3.
@@ -76,7 +76,7 @@ Needs **two program JSON keys** (no table or column): `program.startDate` (exist
 ### 2a. Session style: asked on the way in, suggested from the room
 Founder request (11/20): the workout style is chosen **during program setup**, before Build, and Approach **suggests** one from the coach's room.
 **Setup step "Your weight room"** (after week setup, before Build):
-1. **Racks or platforms:** a number (0–12). If the team already has rack groups, it's pre-filled from them.
+1. **Racks or platforms:** a number (0–12). If the team already has rack names, it's pre-filled from them.
 2. **Equipment:** the existing equipment picker (pre-filled).
 3. **Athletes per session:** pre-filled from the roster (the coach can lower it, e.g., "about 14 show up").
 4. **Session length:** pre-filled from §4a.
@@ -88,7 +88,8 @@ Founder request (11/20): the workout style is chosen **during program setup**, b
 | Athletes per rack 3–5 | **Rack rotation** | "3–5 per rack, so each group rotates at its rack and nobody waits." |
 | Athletes per rack 6+ | **Stations** (racks are some of the stations) | "More than 5 per rack, so groups move between racks and other stations." |
 | Session length < 30 min (any room) | the row above, plus **Express** sessions | "Short sessions: the essentials only." |
-- Choosing **Rack rotation** creates the rack groups if none exist (balanced mix, the existing auto-assign) so the coach doesn't have to set racks up separately. Groups are then sized per §2d.
+- **Teams with a minor (v1.1, Y1, approved Dec 9, 2026):** Rack rotation is for **3–4** per rack; 5 stays possible for adult-only teams. The coach can still choose 5 or more (program-design §10). See `safety-guidelines.md` §6.
+- Choosing **Rack rotation** saves the team's rack names and count as **empty racks** (from 2.5.0, Ryan Dec 10: racks are daily; each day starts empty with those names, and athletes pick or the coach places them). ~~Creates the rack groups with a balanced mix~~ (superseded in 2.5.0). Rack size per §2d and the 2.5.0 rack-size defaults.
 - The style can differ **by day kind**: home workouts and mobility are always Standard; weight-room days use the chosen style. A coach can change the style for one session later (it then becomes that coach's session, as today).
 - **Data:** the chosen style is stored per program as **`program.generatedFormat: 'standard' | 'stations' | 'rack_rotation'`** (one program JSON key; replaces the team-level key proposed earlier). The rack count uses the existing rack groups. **Product/Legal approve under G-5.**
 
@@ -100,7 +101,7 @@ From each `program-design.md` §7 day (after week setup, §2d moves, position em
    - **R3 Secondary** = C-block and D-block + fillers.
    - Core and E-block items **become the fillers** in R1–R3 (that's where they fit in the example).
    - **Cooldown** together at the end (§3d).
-2. **Positions per rotation = the rack group's size** (3–5; 4 by default). Fewer exercises than positions: add a filler from the day's E/core pool. More: the lowest-priority item moves to R3 or drops (D, then E).
+2. **Positions per rotation = the rack group's size** (3–5; 4 by default; **3–4 for teams with a minor**, v1.1, Y1). Fewer exercises than positions: add a filler from the day's E/core pool. More: the lowest-priority item moves to R3 or drops (D, then E).
 3. **One rack, one bar per rotation (MUST for generated):** at most one position uses the rack (squat, bench, or a pull-up bar attached to the rack; **assume the pull-up bar is on the rack**, since that's the common case and costs nothing if it isn't), and at most one uses the group's barbell (cleans, RDLs, push press). The trap bar, dumbbells, kettlebells, boxes, bands, and med balls don't count. **If a template puts two rack or bar items in one rotation, the lower-priority one moves to another rotation where the rack/bar is free; if none, it switches to its nearest non-rack rung** (e.g., Weighted Pull-Up → One-Arm DB Row is **not** allowed, since that's a different pattern; the move-to-another-rotation step comes first, and the switch stays within the ladder: Bench Press → DB Bench → DB Floor Press).
 4. **Spotter position** right after barbell squat or bench (on by default); the lifter spots next.
 5. **The position before the rack lift** is upper body, core, shoulder, or mobility (never the same muscles).
@@ -246,7 +247,7 @@ Stored as rows at the end of the session with **`role: 'mobility'`** and **`grou
 ## 5. Flags
 | To | Item |
 |---|---|
-| **Product (01)** | Spec this as the next release (suggest 2.4.2). Approve the three program keys (§1e, §2a). Confirm the style suggestion table (§2a) and that setup creates rack groups when Rack rotation is chosen. |
+| **Product (01)** | Spec this as the next release (suggest 2.4.2). Approve the three program keys (§1e, §2a). Confirm the style suggestion table (§2a) and that setup creates rack groups when Rack rotation is chosen (superseded in 2.5.0: Build saves empty named racks, §2a). |
 | **Legal (07)** | Review the three keys (none is about athletes) and the cue library for claims. |
 | **UX (03)** | Program length inputs and the plan timeline (§1a, §1d); block headers and session summary lines (§3a–§3b); cooldown card; the **"Your weight room" setup step** with the style suggestion and reason (§2a). |
 | **CSCS review** | Add the §1c block allocation and taper rules to the review list after the items in build answer 9. |

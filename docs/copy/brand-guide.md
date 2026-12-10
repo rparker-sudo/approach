@@ -1,5 +1,6 @@
 # Approach Strength: Brand Guide
 Owner: Branding & Marketing (04) · **v0.3** · Sat Nov 14, 2026
+Approved by Ryan, Thu Dec 10, 2026 (§6 change).
 Replaces v0.2 (written in a chat that couldn't save to the project). Answers M1 in `product/specs/marketing-site.md` §9.
 Status: **ready to act on**, except the name, which carries an accepted risk (§2). Not legal advice.
 *(Repo note, 11/14 hand-off: Ryan also accepted publishing the marketing site with this name now; compliance § Accepted risks R12.)*
@@ -62,7 +63,8 @@ For high school and club volleyball coaches who run their own weight room: one p
 Carbon `#0B0B0C` · Graphite `#1C1D20` · Gunmetal `#3A3D42` · Seam `#4A4E55` · Steel `#A7ABB2` · Chrome `#C9CDD2` · Mist `#F1F2F4` · Chalk `#FFFFFF`.
 - The brand has **no hue of its own.** The only hue is the team accent; status colors (error, warning) are for real warnings only.
 - Type: Inter Tight 600 uppercase for wordmark, titles, board labels; Inter for everything else; tabular numbers for every stat.
-- Dark by default; the board is always dark. Flat fills, no shadows.
+- Dark by default; the board is always dark. Flat fills. The only effects are the eight in 2.5.0 F71; no gradients, glows, blur or looping decoration. No effect on the logo or wordmark or on the board.
+- Accessibility greys (approved Dec 10 for contrast): `textMuted` `#8A8F97` dark / `#5E636B` light; `errorText` dark `#FF6B6B`; `borderControl` `#7A7F87` dark / `#80858D` light.
 
 ## 7. Board color presets (D-023; replaces design-system §2.4 placeholders and F9c)
 Rules: preset ≥ 3:1 on all three board surfaces; "Done" pill text is Carbon `#0B0B0C` on every preset (≥ 4.5:1); the accent never colors body text or carries a state alone.

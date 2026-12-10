@@ -1,4 +1,4 @@
-import { addDays, dateKey, dayTypeOn, fromKey, today as todayDate } from './calendar';
+import { addDays, dateKey, daysBetween, dayTypeOn, fromKey, today as todayDate } from './calendar';
 import { ALL_EQUIPMENT, EXERCISES, exercisePool, fits, getExercise, registerCustomExercises } from './exercises';
 import { GENERAL_EASIER } from './generalLibrary';
 import { BACK_AFTER_BREAK_RAMP, clampCardio, programWeeks, RPE_CEILING, shiftBeginner, weekIndex, withWeekRpe } from './general';
@@ -825,7 +825,7 @@ function resolveMobilityV3(program: Program, session: Session, athlete: AthleteC
   const core = rows.filter((r) => r.role === 'core');
   const n = matchDay ? 3 : phase === 'in' ? 3 : phase === 'post' ? 6 : 4;
   const start = fromKey(program.blockStart ?? program.createdAt.slice(0, 10));
-  const wk = Math.max(0, Math.floor((date.getTime() - start.getTime()) / (7 * 864e5)));
+  const wk = Math.max(0, Math.floor(daysBetween(start, date) / 7));
   const picked = flow.length ? Array.from({ length: Math.min(n, flow.length) }, (_, k) => flow[(wk * n + k) % flow.length]) : [];
   const hold45 = (r: ProgramExercise) => (phase === 'post' && /s\b|s each/.test(r.reps) ? { ...r, reps: r.reps.replace(/\d+s/, '45s') } : r);
   const stepOk = (athlete.homeEquipment ?? []).some((e) => e === 'box' || e === 'bench');

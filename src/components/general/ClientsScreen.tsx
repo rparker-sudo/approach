@@ -4,6 +4,7 @@ import { Platform, Pressable, RefreshControl, ScrollView, View } from 'react-nat
 import type { Team } from '../../lib/backend';
 import { isDemoMode } from '../../lib/backend';
 import { clientRow, sortRows, SortBy } from '../../lib/clients';
+import { dateKey, today as todayDate } from '../../lib/calendar';
 import { showAlert } from '../../lib/dialog';
 import { GATE, gateState, goalLabel, LEGAL, programLine } from '../../lib/general';
 import { LEVEL_NAME } from '../../lib/athlete';
@@ -58,7 +59,7 @@ export default function ClientsScreen({ team }: { team: Team }) {
     key === ALL ? 'All my clients' : key?.startsWith('client:') ? roster.find((m) => m.userId === key.slice(7))?.name ?? 'A former client' : groups.find((g) => g.id === key)?.name ?? 'Group';
   const sharers = roster.filter((m) => m.perms.shareCheckins);
   const ready = summarizeReadiness(today.filter((r) => sharers.some((m) => m.userId === r.userId)), sharers.length);
-  const lightToday = !!data.teamCalendars?.[team.id]?.lightDates[ALL]?.includes(new Date().toISOString().slice(0, 10));
+  const lightToday = !!data.teamCalendars?.[team.id]?.lightDates[ALL]?.includes(dateKey(todayDate()));
 
   async function act(fn: () => Promise<void>, done?: string) {
     setError(null);
@@ -182,7 +183,7 @@ export default function ClientsScreen({ team }: { team: Team }) {
                 small
                 kind={lightToday ? 'ghost' : 'primary'}
                 title={lightToday ? 'Undo lighter day' : 'Lighten today for everyone'}
-                onPress={() => act(() => t.setLightDay(team.id, ALL, new Date().toISOString().slice(0, 10), !lightToday))}
+                onPress={() => act(() => t.setLightDay(team.id, ALL, dateKey(todayDate()), !lightToday))}
               />
             </Card>
           ) : null}

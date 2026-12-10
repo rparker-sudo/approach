@@ -1,4 +1,4 @@
-import { addDays, dateKey, fromKey } from './calendar';
+import { addDays, dateKey, daysBetween, fromKey } from './calendar';
 import { FLAGS } from './flags';
 import { generateProgram } from './generator';
 import { setupFromProgram } from './homeV3';
@@ -20,7 +20,7 @@ const WEEKS = (p: Program) => p.blockWeeks ?? 4;
 /** The first day of the block running on `today`, if the program's first block has ended (else null). */
 function nextBlockStart(p: Program, today: Date): Date | null {
   const start = fromKey(p.blockStart ?? p.createdAt.slice(0, 10));
-  const days = Math.floor((fromKey(dateKey(today)).getTime() - start.getTime()) / 864e5);
+  const days = daysBetween(start, today);
   const len = WEEKS(p) * 7;
   if (days < len) return null;
   return addDays(start, Math.floor(days / len) * len);

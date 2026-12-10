@@ -136,8 +136,9 @@ async function load(): Promise<DB> {
     const cutoff = Date.now() - 864e5;
     db.live = db.live.filter((l) => new Date(l.updatedAt).getTime() >= cutoff);
     return db;
-  } catch {
-    return { ...EMPTY };
+  } catch (e) {
+    // Never fall back to EMPTY: the next save would write it over every account and team on this device.
+    throw new Error(`Couldn't read this device's demo data: ${e instanceof Error ? e.message : e}`);
   }
 }
 

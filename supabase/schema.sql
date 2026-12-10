@@ -540,7 +540,9 @@ language sql stable security definer set search_path = public as $$
       when 'testing' then c_participation and c_testing
       else false end
     from team_members where team_id = t and user_id = u
-  ), false);
+  ), false)
+  -- 017: only the member, the team's coach or a teammate may ask (it reveals parent-consent boxes).
+  and (u = auth.uid() or public.is_team_coach(t) or public.is_team_member(t));
 $$;
 
 -- On a board: boards permission and not hidden.
@@ -1086,6 +1088,8 @@ declare
   tm team_members;
 begin
   if team is null then return false; end if;
+  -- 017: only the athlete or the team's coach may ask (the answer reveals a pain or run-down check-in).
+  if auth.uid() is distinct from u and not public.is_team_coach(team) then return false; end if;
   select * into tm from team_members where team_id = team and user_id = u;
   if not found then return false; end if;
   if not public.has_perm(team, u, 'testing') then return false; end if;
@@ -2461,3 +2465,20 @@ revoke execute on function public.save_my_rack_clock(uuid, date, text, int, int,
 grant execute on function public.my_rack_order(uuid) to authenticated;
 grant execute on function public.my_rack_clock(uuid, date) to authenticated;
 grant execute on function public.save_my_rack_clock(uuid, date, text, int, int, int, timestamptz, timestamptz, boolean) to authenticated;
+
+-- ---------- 017: lock down helper functions (audit, Dec 1 2026) ----------
+-- Postgres lets everyone run a function unless revoked, and Supabase also grants anon. These helpers reveal a user's
+-- lift team, level, game days and consent boxes, so only definer functions and policies may call them.
+revoke execute on function public.lift_team_of(uuid) from public, anon, authenticated;
+revoke execute on function public.resolve_level_of(uuid) from public, anon, authenticated;
+revoke execute on function public.has_match_within_48h(uuid, date) from public, anon, authenticated;
+revoke execute on function public.on_break(uuid, date) from public, anon, authenticated;
+-- Policies call these as the signed-in user, so authenticated keeps them; anon never.
+revoke execute on function public.has_perm(uuid, uuid, text) from public, anon;
+revoke execute on function public.on_boards(uuid, uuid) from public, anon;
+revoke execute on function public.is_current_member(uuid, uuid) from public, anon;
+revoke execute on function public.supervised(uuid, date) from public, anon;
+grant execute on function public.has_perm(uuid, uuid, text) to authenticated;
+grant execute on function public.on_boards(uuid, uuid) to authenticated;
+grant execute on function public.is_current_member(uuid, uuid) to authenticated;
+grant execute on function public.supervised(uuid, date) to authenticated;

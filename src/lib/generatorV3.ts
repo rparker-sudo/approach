@@ -1,4 +1,4 @@
-import { addDays, dateKey, fromKey, weekdayOf } from './calendar';
+import { addDays, dateKey, daysBetween, fromKey, weekdayOf } from './calendar';
 import { ALL_EQUIPMENT, getExercise } from './exercises';
 import type { GeneratorInput } from './generator';
 import type { DayType, Phase, Program, ProgramExercise, ProgramPosition, Session, SlotRole } from './types';
@@ -68,11 +68,11 @@ export function planWeek(program: Program, date: Date): { blockIndex: number; we
     const after = addDays(fromKey(e.endDate), 1);
     if (len < 14 || after > d0 || after <= start) continue;
     // The block running when the break began restarts at week 1 the day after the break.
-    const weeksBefore = Math.max(0, Math.floor((fromKey(e.date).getTime() - start.getTime()) / (7 * 864e5)));
+    const weeksBefore = Math.max(0, Math.floor(daysBetween(start, fromKey(e.date)) / 7));
     baseIndex += Math.floor(weeksBefore / 4);
     start = after;
   }
-  const weeks = Math.max(0, Math.floor((d0.getTime() - start.getTime()) / (7 * 864e5)));
+  const weeks = Math.max(0, Math.floor(daysBetween(start, d0) / 7));
   const blockIndex = baseIndex + Math.floor(weeks / 4);
   const week = ((weeks % 4) + 1) as 1 | 2 | 3 | 4;
   const block = program.block === 'maintain' ? 'maintain' : blockFor(program.phase, blockIndex);

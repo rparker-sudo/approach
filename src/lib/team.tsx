@@ -29,7 +29,7 @@ import {
   TrainerStatus,
 } from './backend';
 import { isGeneral } from './general';
-import { dateKey, today } from './calendar';
+import { addDays, dateKey, today } from './calendar';
 import { LEVEL_OF, setCurrentUserId } from './athlete';
 import { isLow } from './readiness';
 import { levelTable } from './resolve';
@@ -185,6 +185,11 @@ export type CoachExtras = {
 const Ctx = createContext<TeamState | null>(null);
 
 const LOG_WINDOW_DAYS = 28;
+
+/** No connection (as opposed to the server refusing this one write). */
+function isOffline(e: unknown) {
+  return /reach|network|fetch/i.test(e instanceof Error ? e.message : String(e));
+}
 
 function message(e: unknown) {
   return e instanceof BackendError || e instanceof Error ? e.message : 'Something went wrong.';
@@ -396,46 +401,55 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     const allowed = new Set(teamsRef.current.filter((t) => canLog(t.myPerms)).map((t) => t.id));
     const pending = dataRef.current.logs.filter((l) => l.teamId && !l.synced && allowed.has(l.teamId));
     const sent: string[] = [];
+    let refused: string | null = null;
     for (const l of pending) {
       try {
         await backend.addLog(l, l.teamId!);
         sent.push(l.id);
-      } catch {
-        break; // offline: try again on the next refresh
+      } catch (e) {
+        if (isOffline(e)) break; // try again on the next refresh
+        refused = message(e); // this log stays unsent and retries later; it must not hold back the rest
       }
     }
     if (sent.length) {
       mutate((d) => ({ ...d, logs: d.logs.map((l) => (sent.includes(l.id) ? { ...l, synced: true } : l)) }));
     }
+    return refused;
   }, [mutate]);
 
-  /** Send today's check-in to every team that hasn't got it yet. */
+  /** Send today's and yesterday's check-ins to every team that hasn't got them yet (a check-in made offline before midnight still arrives). */
   const flushReadiness = useCallback(async () => {
-    const day = dateKey(today());
-    const entry = (dataRef.current.readinessLog ?? []).find((r) => r.day === day);
-    if (!entry) return;
-    const sent: string[] = [];
-    for (const t of teamsRef.current) {
-      if (entry.sentTo.includes(t.id) || !canShareCheckIns(t.myPerms)) continue;
-      try {
-        await backend.submitReadiness({ teamId: t.id, day, sleep: entry.sleep, soreness: entry.soreness, energy: entry.energy, pain: entry.pain });
-        sent.push(t.id);
-      } catch {
-        break;
+    const days = [dateKey(addDays(today(), -1)), dateKey(today())];
+    let refused: string | null = null;
+    for (const day of days) {
+      const entry = (dataRef.current.readinessLog ?? []).find((r) => r.day === day);
+      if (!entry) continue;
+      const sent: string[] = [];
+      for (const t of teamsRef.current) {
+        if (entry.sentTo.includes(t.id) || !canShareCheckIns(t.myPerms)) continue;
+        try {
+          await backend.submitReadiness({ teamId: t.id, day, sleep: entry.sleep, soreness: entry.soreness, energy: entry.energy, pain: entry.pain });
+          sent.push(t.id);
+        } catch (e) {
+          if (isOffline(e)) return refused;
+          refused = message(e);
+        }
+      }
+      if (sent.length) {
+        mutate((d) => ({
+          ...d,
+          readinessLog: (d.readinessLog ?? []).map((r) => (r.day === day ? { ...r, sentTo: [...new Set([...r.sentTo, ...sent])] } : r)),
+        }));
       }
     }
-    if (sent.length) {
-      mutate((d) => ({
-        ...d,
-        readinessLog: (d.readinessLog ?? []).map((r) => (r.day === day ? { ...r, sentTo: [...new Set([...r.sentTo, ...sent])] } : r)),
-      }));
-    }
+    return refused;
   }, [mutate]);
 
   const refresh = useCallback(async () => {
     const acct = accountRef.current;
     if (!acct) return;
     setSyncing(true);
+    let refused: string | null = null;
     try {
       let t = await backend.listMyTeams();
       // v2.2 1.1: the server doesn't know the athlete's experience, so the app fills in the self-reported level once.
@@ -510,10 +524,11 @@ export function TeamProvider({ children }: { children: ReactNode }) {
         setTestResults(Object.fromEntries(ids.map((id, i) => [id, tr[i]])));
         // P6.7: the latest strength check per lift sets starting weights (even if it's lower).
         mutate((d) => ({ ...d, strengthEstimates: latestEstimates(tr.flat()) }));
-        await flushLogs();
-        await flushReadiness();
+        const logErr = await flushLogs();
+        const checkInErr = await flushReadiness();
+        refused = logErr ?? checkInErr;
       }
-      setLastError(null);
+      setLastError(refused); // a write the server refused stays shown
     } catch (e) {
       setLastError(message(e));
     } finally {

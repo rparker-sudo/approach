@@ -275,7 +275,7 @@ export const programWeeks = (p: Program) => Math.max(1, p.weeks?.length ?? 1);
 export function weekIndex(p: Program, date: Date): number | null {
   const start = p.startDate ?? p.createdAt.slice(0, 10);
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const diff = Math.floor((day.getTime() - fromKey(start).getTime()) / DAY);
+  const diff = Math.round((day.getTime() - fromKey(start).getTime()) / DAY); // round: a daylight-saving week is an hour short
   if (diff < 0) return null;
   const w = Math.floor(diff / 7);
   return w < programWeeks(p) ? w : null;

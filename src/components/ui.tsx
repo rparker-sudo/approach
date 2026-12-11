@@ -146,6 +146,11 @@ const WEB_ICON: Partial<Record<string, AndroidSymbol>> = {
   'arrow.triangle.2.circlepath': 'autorenew',
   pencil: 'edit',
   'arrow.uturn.backward': 'undo',
+  // 2.5.0 D2: one icon set (search, more, clear, home).
+  magnifyingglass: 'search',
+  ellipsis: 'more_horiz',
+  xmark: 'close',
+  house: 'home',
 };
 
 export function Icon({ name, size = 22, color }: { name: SFSymbol; size?: number; color?: string }) {
@@ -542,7 +547,7 @@ export function Field(props: TextInputProps & { label?: string }) {
   );
 }
 
-export function Stepper({ value, onChange, min = 0, max = 99 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+export function Stepper({ value, onChange, min = 0, max = 99, names = ['Decrease', 'Increase'] }: { value: number; onChange: (n: number) => void; min?: number; max?: number; names?: [string, string] }) {
   const btn = {
     width: 44,
     height: 44,
@@ -555,11 +560,11 @@ export function Stepper({ value, onChange, min = 0, max = 99 }: { value: number;
   };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <Pressable accessibilityLabel="Decrease" onPress={() => onChange(Math.max(min, value - 1))} style={btn}>
+      <Pressable accessibilityLabel={names[0]} onPress={() => onChange(Math.max(min, value - 1))} style={btn}>
         <Text style={{ fontSize: 20, fontWeight: '600' }}>−</Text>
       </Pressable>
       <Text style={{ minWidth: 28, textAlign: 'center', fontSize: 16, fontWeight: '600' }}>{value}</Text>
-      <Pressable accessibilityLabel="Increase" onPress={() => onChange(Math.min(max, value + 1))} style={btn}>
+      <Pressable accessibilityLabel={names[1]} onPress={() => onChange(Math.min(max, value + 1))} style={btn}>
         <Text style={{ fontSize: 20, fontWeight: '600' }}>+</Text>
       </Pressable>
     </View>

@@ -1,6 +1,7 @@
 // 2.5.0 logic checks (docs/specs/v2.5.0.md acceptance criteria). Grows with each part.
 import { FLAGS } from '../../src/lib/flags';
 import { isPaused, pauseRun, resumeRun, runState, type StationRun } from '../../src/lib/stations';
+import { fillNoRack, rackSizeOf } from '../../src/lib/racks';
 /* eslint-disable @typescript-eslint/no-require-imports */
 declare const require: (m: string) => unknown;
 declare const __dirname: string;
@@ -46,6 +47,22 @@ ok(/restFrozenAt \?\? now/.test(athlete), "A: Pause freezes the athlete's own re
 
 const sql = read('supabase/migrations/018_racks_daily_pause.sql');
 ok(/where rack_clocks\.paused_at is null/.test(sql), "A: server: an athlete's save_my_rack_clock can't overwrite a paused rack clock");
+
+// ---- Part B: easier rack assignment ----
+const rk = [{ name: 'Rack 1', userIds: ['a', 'b', 'c', 'd', 'e'] }, { name: 'Rack 2', userIds: ['f'] }, { name: 'Rack 3', userIds: [] as string[] }];
+const nr = ['g', 'h', 'i', 'j', 'k', 'l', 'm', 'n'].map((u, k) => ({ userId: u, level: (k % 3) + 1, position: null, groupId: null }));
+const filled = fillNoRack(rk, [4, 4, 4], nr, () => 0.5);
+ok(filled.racks[0].userIds.join() === 'a,b,c,d,e', 'B: Fill racks never moves anyone already placed (even over size)');
+ok(filled.racks[1].userIds.length === 4 && filled.racks[2].userIds.length === 4 && filled.didntFit === 1, 'B: Fill racks respects each Rack size and counts who didn\'t fit');
+ok(rackSizeOf(null, null, false) === 4 && rackSizeOf(null, null, true) === 3 && rackSizeOf(null, 5, false) === 5 && rackSizeOf(2, 5, true) === 2, 'B/C: Rack size: own, else 3 on a load-test day, else team default, else 4');
+const rb = read('src/components/RackBoard.tsx');
+const rs = read('src/app/racks.tsx');
+ok(rb.includes('Over the rack size.') && rb.includes('rack size is ${size}') && rb.includes('Tap Place on a rack.') && rb.includes('All beginners: check this rack.'), 'B: over-size line and toast, placing bar, Y4');
+ok(rs.includes('Racks athletes picked will change.') && rs.includes("Raise the rack size or place them by hand") && rs.includes('one coach for up to 15 high school athletes'), 'B: Shuffle asks first, Fill racks overflow toast, Y3');
+ok(/names=\{\['Fewer', 'More'\]\}/.test(rs) && /min=\{1\} max=\{6\}/.test(rs), 'B: Rack size stepper 1–6 named Fewer and More');
+ok(/const assign = FLAGS\.rackAssign && !g;/.test(rs), 'B: rackAssign off (or a trainer team) keeps the 2.4.4 racks screen');
+for (const f2 of ['src/app/board/[teamId].tsx', 'src/components/RackCard.tsx', 'src/components/RotationAthlete.tsx', 'src/app/workout.tsx'])
+  ok(!/Over the rack size|Suggested: 3 per bar|All beginners|one coach for up to/.test(read(f2)), `B: no rack-size line or Y-hint on ${f2}`);
 
 if (f) {
   console.log(`${f} FAIL`);

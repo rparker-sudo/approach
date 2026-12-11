@@ -20,7 +20,8 @@
       "border": "#3A3D42",
       "textPrimary": "#FFFFFF",
       "textSecondary": "#A7ABB2",
-      "textMuted": "#6B7078",
+      "textMuted": "#8A8F97",
+      "borderControl": "#7A7F87",
       "actionPrimaryBg": "#FFFFFF",
       "actionPrimaryText": "#0B0B0C",
       "achievement": "#C9CDD2",
@@ -34,7 +35,8 @@
       "border": "#C9CDD2",
       "textPrimary": "#0B0B0C",
       "textSecondary": "#3A3D42",
-      "textMuted": "#6B7078",
+      "textMuted": "#5E636B",
+      "borderControl": "#80858D",
       "actionPrimaryBg": "#0B0B0C",
       "actionPrimaryText": "#FFFFFF",
       "achievement": "#3A3D42",
@@ -46,7 +48,7 @@
       "error": "#E5484D",
       "warning": "#E2A336",
       "_textNote": "F-2 (2.2.1): use errorText / warningText for text and icons; error / warning stay for borders, bars and fills.",
-      "errorText": { "dark": "#E5484D", "light": "#C42B30" },
+      "errorText": { "dark": "#FF6B6B", "light": "#C42B30" },
       "warningText": { "dark": "#E2A336", "light": "#8A5A00" }
     }
   },

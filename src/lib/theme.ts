@@ -38,6 +38,8 @@ function build(mode: ThemeName) {
     ink: t.textPrimary,
     muted: t.textSecondary,
     faint: t.textMuted,
+    /** 2.5.0 D1: outlines for chips, buttons, Place and fields (3:1); `line` stays for hairlines. */
+    controlLine: t.borderControl,
     primaryBg: t.actionPrimaryBg,
     primaryText: t.actionPrimaryText,
     /** Reserved for progress, PRs and streaks. */

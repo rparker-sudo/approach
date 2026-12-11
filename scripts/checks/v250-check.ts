@@ -19,6 +19,9 @@ const ok = (c: boolean, m: string) => {
 };
 
 ok(FLAGS.clockPause && FLAGS.rackAssign && FLAGS.rackPick && FLAGS.uiRedesign250, 'flags clockPause, rackAssign, rackPick, uiRedesign250 are on');
+{ const sc = read('src/components/StationControls.tsx'); const sb = read('src/lib/backend/supabase.ts');
+  ok((sc.match(/await followPause\((r|next)\);[^\n]*\n\s*await backend\.saveStationRun/g) ?? []).length === 2, 'Pause/Resume: rack clocks are written before the room clock in both saves (a failed rack write leaves the room as it was)');
+  ok(/update\(\{ paused_at: stamp, updated_at: stamp \}\)[^\n]*\.is\('paused_at', null\)/.test(sb), "Pause: every running rack clock pauses in one statement"); }
 
 // ---- Part A: Pause ----
 const t0 = Date.parse('2026-12-10T16:00:00Z');

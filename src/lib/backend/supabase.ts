@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { resumeRackClocks, type RackClockRow } from '../stations';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import { COACH_TERMS_VERSION } from '../coachTerms';
@@ -970,22 +971,22 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
 
     async setRackClocksPaused(teamId, day, paused) {
-      const { data, error } = await sb.from('rack_clocks').select('rack_order,rotate_at,paused_at').eq('team_id', teamId).eq('day', day);
+      const stamp = new Date().toISOString();
+      if (paused) {
+        // One statement: every running rack clock of the day pauses at the same moment, or none does.
+        const { error } = await sb.from('rack_clocks').update({ paused_at: stamp, updated_at: stamp }).eq('team_id', teamId).eq('day', day).is('paused_at', null);
+        if (isMissing(error)) return;
+        if (error) fail(error);
+        return;
+      }
+      const { data, error } = await sb.from('rack_clocks').select('rack_order,rotate_at,paused_at').eq('team_id', teamId).eq('day', day).not('paused_at', 'is', null);
       if (isMissing(error)) return;
       if (error) fail(error);
-      const now = Date.now();
-      const rows = data as { rack_order: number; rotate_at: string; paused_at: string | null }[];
-      await Promise.all(
-        rows
-          .filter((r) => (paused ? !r.paused_at : !!r.paused_at))
-          .map(async (r) => {
-            const patch = paused
-              ? { paused_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString() }
-              : { paused_at: null, rotate_at: new Date(new Date(r.rotate_at).getTime() + Math.max(0, now - new Date(r.paused_at!).getTime())).toISOString(), updated_at: new Date(now).toISOString() };
-            const u = await sb.from('rack_clocks').update(patch).eq('team_id', teamId).eq('day', day).eq('rack_order', r.rack_order);
-            if (u.error) fail(u.error);
-          }),
-      );
+      await resumeRackClocks(data as RackClockRow[], Date.now(), async (r, patch) => {
+        // Matching paused_at means a second coach device can't shift the same clock twice.
+        const u = await sb.from('rack_clocks').update(patch).eq('team_id', teamId).eq('day', day).eq('rack_order', r.rack_order).eq('paused_at', r.paused_at);
+        if (u.error) fail(u.error);
+      });
     },
 
     async getStationRun(teamId, day) {

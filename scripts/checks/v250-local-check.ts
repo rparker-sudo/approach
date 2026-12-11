@@ -2,6 +2,7 @@
 import './helpers/storage-shim';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { localBackend as b } from '../../src/lib/backend/local';
+import { resumeRackClocks, type RackClockRow } from '../../src/lib/stations';
 const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const y = new Date(Date.now() - 864e5); const yday = `${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`;
 const P = { participation: true, checkins: true, shareCheckins: true, boards: true, attendance: true, testing: true };
@@ -43,5 +44,19 @@ const err = async (p: Promise<unknown>) => { try { await p; return ''; } catch (
   await as('c1'); await b.listRacks('t', day); await b.rackCounts('t', day);
   stop();
   ok(wakes === 0, 'reading racks on a rolled day never wakes the board (the demo board looped on this)');
+  // Coach Resume on a bad connection (audit item 3): every row is tried, a failure throws (the room clock stays paused),
+  // and pressing Resume again resumes only the rows still paused, each moved on by its own paused time.
+  const t0 = Date.parse('2026-12-10T17:00:00Z');
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const clocks: RackClockRow[] = [0, 1, 2].map((i) => ({ rack_order: i, rotate_at: iso(t0 + 30_000 + i * 1000), paused_at: iso(t0) }));
+  const done = new Map<number, string>();
+  let drop = 1;
+  const write = async (r: RackClockRow, patch: Record<string, string | null>) => { if (r.rack_order === drop) throw new Error('offline'); done.set(r.rack_order, patch.rotate_at as string); };
+  let threw = false;
+  try { await resumeRackClocks(clocks, t0 + 10_000, write); } catch { threw = true; }
+  ok(threw && done.size === 2 && !done.has(1), 'Resume with one failed rack write: the other racks resume and the call fails, so the room stays paused');
+  drop = -1;
+  await resumeRackClocks(clocks.filter((c) => !done.has(c.rack_order)), t0 + 12_000, write);
+  ok(done.get(0) === iso(t0 + 40_000) && done.get(1) === iso(t0 + 43_000) && done.get(2) === iso(t0 + 42_000), 'Resume again: only the rack still paused moves, by its own paused time (12 s), and none moves twice');
   if (f) process.exit(1);
 })();

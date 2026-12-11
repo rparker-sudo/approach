@@ -66,11 +66,11 @@ export default function StationControls({ team }: { team: Team }) {
   if (rotating) return <RotationControls teamId={team.id} day={day} session={session} run={run} now={now} busy={busy} canPause={!general} onSave={async (r) => {
     setBusy(true);
     try {
+      await followPause(r); // racks first: if they fail, the room clock stays as it was and Resume can be pressed again
       await backend.saveStationRun(r);
       setRun(r);
-      await followPause(r);
     } catch (e) {
-      showAlert("Couldn't update the rotation", e instanceof Error ? e.message : 'Try again.');
+      showAlert(r.pausedAt !== run?.pausedAt ? CLOCK_ERROR : "Couldn't update the rotation", e instanceof Error ? e.message : 'Try again.');
     } finally {
       setBusy(false);
     }
@@ -86,9 +86,9 @@ export default function StationControls({ team }: { team: Team }) {
   async function save(next: StationRun) {
     setBusy(true);
     try {
+      await followPause(next); // racks first (see the rotation save above)
       await backend.saveStationRun(next);
       setRun(next);
-      await followPause(next);
     } catch (e) {
       showAlert(next.pausedAt !== run?.pausedAt ? CLOCK_ERROR : "Couldn't update stations", e instanceof Error ? e.message : 'Try again.');
     } finally {

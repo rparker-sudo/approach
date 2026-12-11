@@ -186,3 +186,17 @@ export function usePauseState(paused: boolean, onChange?: (paused: boolean) => v
   }, [paused]);
   return paused ? 'paused' : resumed ? 'resumed' : null;
 }
+
+export type RackClockRow = { rack_order: number; rotate_at: string; paused_at: string };
+/**
+ * 2.5.0 Pause: resume each paused rack clock, moving its rotate time on by its own paused time. Tries every row, then
+ * throws if any failed, so the caller keeps the room clock paused; calling again resumes only the rows still paused.
+ */
+export async function resumeRackClocks(rows: RackClockRow[], now: number, write: (r: RackClockRow, patch: Record<string, string | null>) => Promise<void>) {
+  const stamp = new Date(now).toISOString();
+  const results = await Promise.allSettled(
+    rows.map((r) => write(r, { paused_at: null, updated_at: stamp, rotate_at: new Date(new Date(r.rotate_at).getTime() + Math.max(0, now - new Date(r.paused_at).getTime())).toISOString() })),
+  );
+  const failed = results.filter((x) => x.status === 'rejected').length;
+  if (failed) throw new Error('Try again.'); // the caller shows the approved clock error
+}

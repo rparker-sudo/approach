@@ -79,6 +79,8 @@ export type TeamSettings = {
   defaultWarmupTemplateId: string | null;
   /** 2.4.0 F50: "Limited space": in-place Raise drills. */
   limitedSpace: boolean;
+  /** 2.5.0 (migration 018 teams.rack_size): team default Rack size 1–6; null = 4, or 3 on a load-test day. */
+  rackSize: number | null;
 };
 export const DEFAULT_TEAM_SETTINGS: TeamSettings = {
   practiceMin: 120,
@@ -92,6 +94,7 @@ export const DEFAULT_TEAM_SETTINGS: TeamSettings = {
   defaultWarmup: 'approach',
   defaultWarmupTemplateId: null,
   limitedSpace: false,
+  rackSize: null,
 };
 
 /** 2.4.0 F49 (migration 011 `warmup_templates`): a coach's saved warm-up. Coach-private; no athlete data. */
@@ -271,7 +274,9 @@ export type BoardTest = {
 };
 
 /** Rack groups (D-026). */
-export type Rack = { id: string; name: string; sortOrder: number; userIds: string[] };
+export type Rack = { id: string; name: string; sortOrder: number; userIds: string[]; /** 2.5.0: the rack's own Rack size (null = team default). */ maxSize?: number | null };
+/** 2.5.0 (migration 018 rack_counts): today's racks for the pick card. names follow the board-name rules ("Athlete" for anyone else); never the unplaced. */
+export type RackCount = { groupId: string; name: string; sortOrder: number; rackSize: number; members: number; names: string[]; mine: boolean };
 /** The athlete's own rack. partnerNames is null until the names flag is on (count only). */
 /** myIndex (2.4.0 rack rotation): the athlete's order in the rack group (by user id), for the start position. */
 export type MyRack = { groupId: string; rackName: string; partners: number; partnerNames: string[] | null; others: number | null; myIndex?: number };
@@ -406,9 +411,16 @@ export interface Backend {
   /** v2.2 testing-day board chips (coach board only). */
   boardTests(teamId: string, day: string): Promise<BoardTest[]>;
   /** v2.2 rack groups (D-026): coach reads/saves all racks; athletes read their own. */
-  listRacks(teamId: string): Promise<Rack[]>;
-  saveRacks(teamId: string, racks: { name: string; userIds: string[] }[]): Promise<void>;
-  myRack(teamId: string): Promise<MyRack | null>;
+  /** 2.5.0: racks are daily (`day`); the day's first call carries yesterday's names and sizes over, empty. */
+  listRacks(teamId: string, day: string): Promise<Rack[]>;
+  saveRacks(teamId: string, racks: { name: string; userIds: string[]; size?: number | null }[], day: string): Promise<void>;
+  myRack(teamId: string, day: string): Promise<MyRack | null>;
+  /** 2.5.0 pick card: today's racks with Rack size, count and names (board-name rules). */
+  rackCounts(teamId: string, day: string): Promise<RackCount[]>;
+  /** 2.5.0: the athlete picks (or changes) their rack. Rejected when full, after Start, or without recorded consent. */
+  pickMyRack(teamId: string, groupId: string): Promise<void>;
+  /** 2.5.0 Pause (coach): pause every rack clock today, or resume them (rotate time moves forward by the paused time). */
+  setRackClocksPaused(teamId: string, day: string, paused: boolean): Promise<void>;
   /** v2.2 pass 3 station rotation: the shared timer for a team session (coach writes, members read). */
   getStationRun(teamId: string, day: string): Promise<StationRun | null>;
   saveStationRun(run: StationRun): Promise<void>;

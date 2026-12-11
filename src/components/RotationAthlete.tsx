@@ -11,9 +11,12 @@ import { positionAt, positionName, SPOT_LABEL, startPosition } from '../lib/rota
 import { rotationRun, rotationState, type RotationNow } from '../lib/rotationRun';
 import { CoachingNote } from './Coaching';
 import { isGeneratedLine, noteLines } from '../lib/coaching';
-import type { StationRun } from '../lib/stations';
+import { isPaused, usePauseState, type StationRun } from '../lib/stations';
 import type { RotationBlock, Session } from '../lib/types';
 import { Button, Card, colors, Row, Text } from './ui';
+
+/** 2.5.0 F65c: "Paused · 0:42", "Resumed · 0:42" for 10 s after Resume, else "Rotate in 0:42". */
+export const pauseWord = (p: 'paused' | 'resumed' | null) => (p === 'paused' ? 'Paused ·' : p === 'resumed' ? 'Resumed ·' : 'Rotate in');
 
 /** The athlete's own version of a position (their rung of the written exercise). */
 export function myPositionName(block: RotationBlock, i: number, exercises: ResolvedExercise[]): string {
@@ -43,12 +46,17 @@ export type Rotation = {
   startMine: (block: RotationBlock, onlyIfAbsent?: boolean) => void;
   stopMine: () => void;
   addMine: (sec: number) => void;
+  /** 2.5.0 F65c: the coach has the clock paused ('resumed' for 10 s after Resume). */
+  pause: 'paused' | 'resumed' | null;
+  /** The last poll failed: the clock runs from the last known state. */
+  stale: boolean;
 };
 
 export function useRotation(teamId: string | undefined, session: Session | undefined, opts: { autoStart?: boolean } = {}): Rotation {
   const [rack, setRack] = useState<MyRack | null>(null);
   const [rackLoaded, setRackLoaded] = useState(false);
   const [run, setRun] = useState<StationRun | null>(null);
+  const [stale, setStale] = useState(false);
   // The fallback clock: the rack's shared clock (server, migration 016) for athletes on a rack; a device-only clock
   // for athletes who aren't on one.
   const [mine, setMine] = useState<StationRun | null>(null);
@@ -61,9 +69,17 @@ export function useRotation(teamId: string | undefined, session: Session | undef
   useEffect(() => {
     if (!on || !teamId) return;
     let alive = true;
-    const poll = () => backend.getStationRun(teamId, dateKey(today())).then((r) => alive && setRun(r)).catch(() => {});
+    const poll = () =>
+      backend
+        .getStationRun(teamId, dateKey(today()))
+        .then((r) => {
+          if (!alive) return;
+          setRun(r);
+          setStale(false);
+        })
+        .catch(() => alive && setStale(true));
     backend
-      .myRack(teamId)
+      .myRack(teamId, day)
       .then((r) => {
         if (!alive) return;
         setRack(r);
@@ -78,7 +94,7 @@ export function useRotation(teamId: string | undefined, session: Session | undef
       clearInterval(p);
       clearInterval(t);
     };
-  }, [on, teamId]);
+  }, [on, teamId, day]);
   // The fallback clock: the rack's shared clock, or (not on a rack) the device-only clock.
   useEffect(() => {
     if (!own || !key || !rackLoaded) return;
@@ -148,7 +164,9 @@ export function useRotation(teamId: string | undefined, session: Session | undef
     const id = setTimeout(() => startMine(session.rotation![0], true), 0);
     return () => clearTimeout(id);
   }, [opts.autoStart, own, loaded, mine, run, session, startMine]);
-  return { rack, run, now, state, source, nextBlock, startMine, stopMine, addMine };
+  // Pause comes from the clock in use (the coach's room clock, or the rack clock the coach paused with it).
+  const pause = usePauseState(on && (source === 'coach' ? isPaused(run) : isPaused(mine)));
+  return { rack, run, now, state, source, nextBlock, startMine, stopMine, addMine, pause, stale };
 }
 
 /**
@@ -163,13 +181,15 @@ export function RotationClock({ rot, exercises }: { rot: Rotation; exercises: Re
   return (
     <Card style={{ gap: 8 }}>
       <Text style={{ fontSize: 13, color: colors.muted }}>{rot.source === 'coach' && live ? "Coach's clock" : live ? (rot.rack ? `${rot.rack.rackName}'s clock` : 'Your clock') : 'Rotation clock'}</Text>
-      {live && rot.rack ? <RotationNowCard rack={rot.rack} state={st} exercises={exercises} /> : null}
+      {live && rot.rack ? <RotationNowCard rack={rot.rack} state={st} exercises={exercises} pause={rot.pause} /> : null}
       {live && !rot.rack ? (
         <>
           <Text style={{ fontSize: 13, color: colors.muted }}>{`${st.block.group} · Round ${st.round + 1} of ${st.block.rounds} · You're not on a rack: follow the standard order.`}</Text>
-          <Text accessibilityLiveRegion="polite" style={{ fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{`Rotate in ${clock(st.secondsLeft)}`}</Text>
+          <Text accessibilityLiveRegion="polite" style={{ fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{`${pauseWord(rot.pause)} ${clock(st.secondsLeft)}`}</Text>
         </>
       ) : null}
+      {live && rot.pause === 'paused' ? <Text style={{ fontSize: 13, color: colors.muted }}>Your coach paused the clock.</Text> : null}
+      {live && rot.stale ? <Text style={{ fontSize: 13, color: colors.muted }}>May have changed.</Text> : null}
       {!live && st?.done ? <Text style={{ fontSize: 14 }}>{`Block ${st.block.group} done.`}</Text> : null}
       {rot.source !== 'coach' || !live ? (
         <Row style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -204,7 +224,7 @@ export function RotationToday({ session, rack, exercises }: { session: Session; 
  * countdown "Rotate in 0:42 → Position 4 (Dead Bug)". A spot position: "Spot the next lifter." (partner names stay off
  * until the rack-names flag is on).
  */
-export function RotationNowCard({ rack, state, exercises }: { rack: MyRack | null; state: RotationNow | null; exercises: ResolvedExercise[] }) {
+export function RotationNowCard({ rack, state, exercises, pause = null }: { rack: MyRack | null; state: RotationNow | null; exercises: ResolvedExercise[]; pause?: 'paused' | 'resumed' | null }) {
   if (!rack || !state || state.done) return null;
   const b = state.block;
   const k = rack.myIndex ?? 0;
@@ -226,10 +246,10 @@ export function RotationNowCard({ rack, state, exercises }: { rack: MyRack | nul
       })() : null}
       <Text
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`Rotate in ${state.secondsLeft} seconds${lastTick ? '' : `, next Position ${next + 1}, ${myPositionName(b, next, exercises)}`}`}
+        accessibilityLabel={`${pause === 'paused' ? 'Paused, ' : ''}Rotate in ${state.secondsLeft} seconds${lastTick ? '' : `, next Position ${next + 1}, ${myPositionName(b, next, exercises)}`}`}
         style={{ fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'], minHeight: 48 }}
       >
-        {lastTick ? `Block ends in ${clock}` : `Rotate in ${clock} → Position ${next + 1} (${myPositionName(b, next, exercises)})`}
+        {lastTick && !pause ? `Block ends in ${clock}` : `${pauseWord(pause)} ${clock}${lastTick ? '' : ` → Position ${next + 1} (${myPositionName(b, next, exercises)})`}`}
       </Text>
       <Text style={{ fontSize: 13, color: colors.muted }}>{b.positions.map((_, i) => (i === pos ? `[${i + 1} You]` : `${i + 1}`)).join('  ')}</Text>
     </View>

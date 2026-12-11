@@ -132,7 +132,7 @@ function BuilderForm() {
     if (!roomCard || !setupTeamId) return;
     let alive = true;
     backend
-      .listRacks(setupTeamId)
+      .listRacks(setupTeamId, todayKey)
       .then((r) => {
         if (!alive) return;
         setGroupsCount(r.length);
@@ -147,6 +147,7 @@ function BuilderForm() {
   const rosterAll = setupTeamId ? (members[setupTeamId] ?? []).filter((m) => !(coachExtras[setupTeamId]?.followingOther ?? []).includes(m.userId)) : [];
   const [athletes, setAthletes] = useState<number | null>(null);
   const athletesN = athletes ?? Math.max(1, rosterAll.length);
+  const minors = rosterAll.some((m) => m.isMinor);
   const [style, setStyle] = useState<GeneratedFormat | null>(existing?.generatedFormat ?? (existing ? 'standard' : null));
   const phaseMinutes = phase === 'off' ? 60 : phase === 'pre' ? 50 : phase === 'in' ? 40 : 45;
   const suggestion = suggestStyle(racks, athletesN, sessionMinutes ?? phaseMinutes);
@@ -167,7 +168,7 @@ function BuilderForm() {
     equipment,
     ...(supersets != null ? { supersets } : {}),
     ...(planInput ? { phase: builtPhase, start: planInput.start, endDate: planInput.end, endType: planInput.endType, planEvents: ownEvents } : {}),
-    ...(roomCard ? { generatedFormat: chosenStyle, groupSize: layoutSize(suggestion.perRack), racks, sessionMinutes, minutesByWeekday: existing?.minutesByWeekday } : {}),
+    ...(roomCard ? { generatedFormat: chosenStyle, groupSize: layoutSize(suggestion.perRack, minors), racks, sessionMinutes, minutesByWeekday: existing?.minutesByWeekday } : {}),
   });
   const preview = team && homeMode && !weekSetup ? weekSummary(generateProgram(input())) : null;
   const fewer = team && preview?.beginners ? (members[team.id] ?? []).filter((m) => (m.level ?? 2) === 1) : [];
@@ -277,7 +278,9 @@ function BuilderForm() {
     let made = 0;
     if (roomCard && setupTeamId && chosenStyle === 'rack_rotation' && groupsCount === 0 && racks > 0) {
       const lv = coachExtras[setupTeamId]?.levels ?? {};
-      const groupsNew = makeRackGroups(
+      // 2.5.0 (Ryan, Dec 10; planner §2a): with athlete picks, Build saves the rack names and count only (empty racks);
+      // each day starts empty with those names.
+      const groupsNew = FLAGS.rackPick ? Array.from({ length: racks }, (_, i) => ({ name: `Rack ${i + 1}`, userIds: [] as string[] })) : makeRackGroups(
         rosterAll.map((m) => {
           // D-031 (compliance § 2.4.2 #3): an athlete whose level resolves lower because of another team counts one lower;
           // the other team is never named or shown.
@@ -289,7 +292,7 @@ function BuilderForm() {
       );
       if (groupsNew.length) {
         made = groupsNew.length;
-        backend.saveRacks(setupTeamId, groupsNew).catch(() => showAlert("Couldn't make rack groups", 'Set them up in Team → Racks.'));
+        backend.saveRacks(setupTeamId, groupsNew, todayKey).catch(() => showAlert("Couldn't make rack groups", 'Set them up in Team → Racks.'));
       }
     }
     saveProgram(program, !coach);
@@ -411,6 +414,7 @@ function BuilderForm() {
       ) : null}
       {roomCard ? (
         <WeightRoomCard
+          minors={minors}
           racks={racks}
           onRacks={(n) => (setRacksTouched(true), setRacksState(n))}
           groups={groupsCount}

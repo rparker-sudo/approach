@@ -1,12 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CheckDraw, RestRing, Ticker } from '../components/fx';
+import { effortText, isMaxEffort, MAX_EFFORT_EXPLAINER } from '../lib/presentation';
 import { Body, BRAND, Button, Card, Chip, ChipRow, colors, display, Icon, Label, Note, Pill, Row, Text, TextInput } from '../components/ui';
 import { dateKey, today } from '../lib/calendar';
+import { buzz } from '../lib/haptics';
 import { showAlert } from '../lib/dialog';
 import { CATEGORY_LABEL, getExercise } from '../lib/exercises';
 import { formatRest , homeAllowed } from '../lib/generator';
@@ -18,7 +20,7 @@ import HomeLogo from '../components/HomeLogo';
 import { EXTRA_RECOVERY_SESSIONS, RECOVERY_NOTE, recoveryProgram } from '../lib/recovery';
 import { blocksOf, labelOf } from '../lib/groups';
 import { backend , canLog } from '../lib/backend';
-import { runState, stationFor, StationRun } from '../lib/stations';
+import { isPaused, runState, stationFor, StationRun, usePauseState } from '../lib/stations';
 import { adjustRest, clock, Rest, secondsLeft, startRest } from '../lib/restTimer';
 import { ConsentBanner } from '../components/Consent';
 import { useStore } from '../lib/store';
@@ -28,10 +30,10 @@ import { estimateStrength, uid } from '../lib/util';
 import { goBack } from '../lib/nav';
 import { INTENSITY_LABEL, LEGAL, TALK_TEST, weekIndex } from '../lib/general';
 import WarmupCard from '../components/WarmupCard';
-import { RotationClock, RotationToday, useRotation } from '../components/RotationAthlete';
+import { pauseWord, RotationClock, RotationToday, useRotation } from '../components/RotationAthlete';
 import { blockMinutes, positionAt } from '../lib/rotation';
 import { CoachingNote, CooldownCard, SessionSummary } from '../components/Coaching';
-import { cooldownMinutes, rotationHeader, standardHeader } from '../lib/coaching';
+import { cooldownMinutes, cueFor, noteLines, rotationHeader, standardHeader } from '../lib/coaching';
 import { FLAGS } from '../lib/flags';
 import { blockOf } from '../lib/warmup';
 import { needsRampUp, RAMP_REST_SEC, rampSetsFor, SESSION_TYPE_LABEL, sessionType, WARMUP_PARTS, warmupMinutes, type RampSet, type WarmupPart } from '../lib/warmup';
@@ -43,18 +45,6 @@ type Draft = { entries: Entry[]; index: number; note: string; startedAt: number;
 type Summary = { sets: number; total: number; minutes: number; prs: string[]; team: boolean };
 
 const draftKey = (programId: string, sessionId: string) => `approach/workout-draft/${programId}/${sessionId}/${dateKey(today())}`;
-
-function buzz() {
-  if (Platform.OS === 'web') {
-    try {
-      (navigator as Navigator & { vibrate?: (p: number | number[]) => boolean }).vibrate?.([200, 100, 200]);
-    } catch {
-      /* not supported */
-    }
-  } else {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  }
-}
 
 export default function Workout() {
   useKeepAwake();
@@ -107,7 +97,7 @@ export default function Workout() {
         .then((x) => alive && setRun(x))
         .catch(() => {});
     backend
-      .listRacks(program.teamId)
+      .listRacks(program.teamId, dateKey(today()))
       .then((rk) => {
         if (!alive) return;
         const i = [...rk].sort((a, b) => a.sortOrder - b.sortOrder).findIndex((x) => x.userIds.length > 0);
@@ -288,9 +278,22 @@ export default function Workout() {
     return () => clearInterval(t);
   }, [run]);
 
+  // 2.5.0 F65c: Pause freezes everything, the athlete's own rest timer too; Resume gives back the same seconds.
+  const stationPause = usePauseState(stationsOn && isPaused(run));
+  const roomPause = stationsOn ? stationPause : rot.pause;
+  const [restFrozenAt, setRestFrozenAt] = useState<number | null>(null);
+  const frozenFrom = useRef<number | null>(null);
+  usePauseState(roomPause === 'paused', (p) => {
+    buzz();
+    const at = Date.now();
+    const from = frozenFrom.current;
+    frozenFrom.current = p ? at : null;
+    setRestFrozenAt(p ? at : null);
+    if (!p && from != null) setRest((r) => (r ? { ...r, endAt: r.endAt + (at - from) } : r));
+  });
   // Tick while resting.
   useEffect(() => {
-    if (!rest) return;
+    if (!rest || restFrozenAt != null) return;
     const t = setInterval(() => {
       const at = Date.now();
       setNow(at);
@@ -301,8 +304,8 @@ export default function Workout() {
       }
     }, 250);
     return () => clearInterval(t);
-  }, [rest]);
-  const left = rest ? secondsLeft(rest, now) : 0;
+  }, [rest, restFrozenAt]);
+  const left = rest ? secondsLeft(rest, restFrozenAt ?? now) : 0;
   useEffect(() => {
     if (!restDone) return;
     const t = setTimeout(() => setRestDone(false), 4000);
@@ -511,8 +514,8 @@ export default function Workout() {
         <Stack.Screen options={{ title: 'Workout saved', headerLeft: () => null, gestureEnabled: true }} />
         <Text style={[display(24), { textAlign: 'center', marginTop: 16 }]}>Done</Text>
         <Row style={{ gap: 12 }}>
-          <Stat label="Sets" value={`${summary.sets}/${summary.total}`} />
-          <Stat label="Minutes" value={String(summary.minutes)} />
+          <Stat label="Sets" n={summary.sets} suffix={`/${summary.total}`} />
+          <Stat label="Minutes" n={summary.minutes} />
         </Row>
         {summary.prs.length ? (
           <View style={{ backgroundColor: colors.achievement, borderRadius: BRAND.radius.md, padding: 14, gap: 4 }}>
@@ -606,8 +609,9 @@ export default function Workout() {
           <View style={{ gap: 2 }}>
             <Text style={{ fontSize: 18, fontWeight: '700' }}>{`Station ${stations.indexOf(myStation!) + 1} · ${myStation!.name}`}</Text>
             <Text style={{ fontSize: 14, fontVariant: ['tabular-nums'] }}>
-              {`Rotate in ${clock(rs.secondsLeft)}${nextStation && rs.round + 1 < run!.rounds ? ` → Station ${stations.indexOf(nextStation) + 1} (${nextStation.name})` : ''}`}
+              {`${pauseWord(stationPause)} ${clock(rs.secondsLeft)}${nextStation && rs.round + 1 < run!.rounds ? ` → Station ${stations.indexOf(nextStation) + 1} (${nextStation.name})` : ''}`}
             </Text>
+            {stationPause === 'paused' ? <Text style={{ fontSize: 13, color: colors.muted }}>Your coach paused the clock.</Text> : null}
             {mode === 'focus' && plan[idx]?.stationId !== myStation!.id && plan.some((pe) => pe.stationId === myStation!.id) ? (
               <Button small kind="secondary" title={`Go to Station ${stations.indexOf(myStation!) + 1}`} onPress={() => update({ index: plan.findIndex((pe) => pe.stationId === myStation!.id) })} />
             ) : null}
@@ -730,14 +734,25 @@ export default function Workout() {
             backgroundColor: restDone ? colors.primaryBg : colors.raised,
             borderTopWidth: 1,
             borderTopColor: colors.line,
+            ...(colors.shadowSheet ? ({ boxShadow: colors.shadowSheet } as object) : null),
           }}
         >
           {rest ? (
             <Row style={{ justifyContent: 'space-between' }}>
-              <View>
-                <Text style={{ fontSize: 12, color: colors.muted }}>Rest</Text>
-                <Text style={{ fontSize: 32, fontWeight: '600' }}>{clock(left)}</Text>
-              </View>
+              {colors.redesign ? (
+                // 2.5.0 F73 rest A: RestRing (E6) with the clock inside; digits swap instantly; frozen while paused.
+                <View accessible accessibilityLabel={`Rest, ${clock(left > 10 ? rest.total : 10)} left`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <RestRing fraction={rest.total ? left / rest.total : 0}>
+                    <Text style={{ fontSize: 18, fontWeight: '600' }}>{clock(left)}</Text>
+                  </RestRing>
+                  <Text style={{ fontSize: 12, color: colors.muted }}>Rest</Text>
+                </View>
+              ) : (
+                <View>
+                  <Text style={{ fontSize: 12, color: colors.muted }}>Rest</Text>
+                  <Text style={{ fontSize: 32, fontWeight: '600' }}>{clock(left)}</Text>
+                </View>
+              )}
               <Row style={{ gap: 6 }}>
                 <Button large kind="ghost" title="−15s" onPress={() => setRest((r) => (r ? adjustRest(r, -15) : r))} />
                 <Button large kind="ghost" title="+15s" onPress={() => setRest((r) => (r ? adjustRest(r, 15) : r))} />
@@ -755,10 +770,11 @@ export default function Workout() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** 2.5.0 F73: Done-screen stats tick up once (E3). */
+function Stat({ label, n, suffix = '' }: { label: string; n: number; suffix?: string }) {
   return (
     <Card style={{ flex: 1, gap: 2 }}>
-      <Text style={{ fontSize: 32, fontWeight: '600' }}>{value}</Text>
+      <Ticker value={n} render={(v) => <Text style={{ fontSize: 32, fontWeight: '600' }}>{`${v}${suffix}`}</Text>} />
       <Text style={{ fontSize: 13, color: colors.muted }}>{label}</Text>
     </Card>
   );
@@ -821,8 +837,9 @@ function ExerciseCard({
       </Pressable>
       <VersionLine exerciseId={pe.exerciseId} teamExerciseId={pe.teamExerciseId} teamId={teamId} />
       <Text style={{ fontSize: 16, fontWeight: '600' }}>
-        {pe.sets} × {pe.reps} <Text style={{ fontSize: 13, color: colors.muted }}>· {pe.effort} {pe.restSecResolved > 0 ? ` · Rest ${formatRest(pe.restSecResolved)}` : ''}</Text>
+        {pe.sets} × {pe.reps} <Text style={{ fontSize: 13, color: colors.muted }}>· {effortText(pe.effort)} {pe.restSecResolved > 0 ? ` · Rest ${formatRest(pe.restSecResolved)}` : ''}</Text>
       </Text>
+      {isMaxEffort(pe.effort) ? <Text style={{ fontSize: 13, color: colors.muted }}>{MAX_EFFORT_EXPLAINER}</Text> : null}
       {info.weighted && !timed ? (
         suggestion ? (
           <Text style={{ fontSize: 13 }}>
@@ -836,6 +853,8 @@ function ExerciseCard({
         )
       ) : null}
       {pe.notes ? <CoachingNote notes={pe.notes} variant="athlete" prefix={generatedNotes ? null : general ? 'Trainer' : 'Coach'} /> : null}
+      {/* P4: one cue stays visible while logging; the row's intent cue (in its notes), else the catalog cue. */}
+      {!noteLines(pe.notes).includes(cueFor(pe.exerciseId, pe.role)) && info.howTo.cues[0] ? <Text style={{ fontSize: 16, color: colors.ink }}>{info.howTo.cues[0]}</Text> : null}
       {harder && onHarder ? (
         <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, gap: 6 }}>
           <Text style={{ fontSize: 14, fontWeight: '600' }}>{`Ready for a harder version? ${harder.name}`}</Text>
@@ -862,9 +881,13 @@ function ExerciseCard({
                   aria-checked={on}
                   accessibilityLabel={`Ramp-up ${r.label} done`}
                   onPress={() => toggleRamp(ei, k)}
-                  style={{ width: big ? 72 : 56, height: 56, borderRadius: BRAND.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.achievement : 'transparent', borderWidth: on ? 0 : 2, borderColor: colors.line }}
+                  style={{ width: big ? 72 : 56, height: 56, borderRadius: BRAND.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.achievement : 'transparent', borderWidth: on ? 0 : 2, borderColor: colors.controlLine }}
                 >
-                  {on ? <Icon name="checkmark" size={18} color={colors.bg} /> : big ? <Text style={{ fontWeight: '600' }}>Done</Text> : null}
+                  {on ? (
+                    <CheckDraw done>
+                      <Icon name="checkmark" size={18} color={colors.bg} />
+                    </CheckDraw>
+                  ) : big ? <Text style={{ fontWeight: '600' }}>Done</Text> : null}
                 </Pressable>
               </Row>
             );
@@ -878,7 +901,10 @@ function ExerciseCard({
         <Text style={{ width: big ? 72 : 44, fontSize: 12, color: colors.muted, textAlign: 'center' }}>Done</Text>
       </Row>
       {entry.sets.map((s, si) => (
-        <Row key={si} style={{ gap: 8 }}>
+        <View key={si} style={{ gap: 2 }}>
+        {/* P5: the target sits in each set row (prefilled); no per-set RPE. */}
+        {!timed ? <Text style={{ fontSize: 12, color: colors.muted }}>{`Set ${si + 1} of ${entry.sets.length} · ${pe.reps} reps`}</Text> : null}
+        <Row style={{ gap: 8 }}>
           <Text style={{ width: 30, fontWeight: '600', color: colors.muted }}>{si + 1}</Text>
           {info.weighted ? (
             <TextInput
@@ -899,7 +925,7 @@ function ExerciseCard({
             accessibilityRole="checkbox"
             accessibilityState={{ checked: s.done }}
             aria-checked={s.done}
-            accessibilityLabel={`Set ${si + 1} done`}
+            accessibilityLabel={colors.redesign ? `Set ${si + 1}, ${s.done ? 'done' : 'not done'}` : `Set ${si + 1} done`}
             onPress={() => toggleDone(ei, si)}
             style={{
               // F-7: logging a set is an in-workout primary action (≥ 56 pt).
@@ -910,12 +936,19 @@ function ExerciseCard({
               justifyContent: 'center',
               backgroundColor: s.done ? colors.achievement : 'transparent',
               borderWidth: s.done ? 0 : 2,
-              borderColor: colors.line,
+              borderColor: colors.controlLine,
             }}
           >
-            {s.done ? <Icon name="checkmark" size={18} color={colors.bg} /> : big ? <Text style={{ fontWeight: '600' }}>Done</Text> : null}
+            {s.done ? (
+              <CheckDraw done>
+                <Icon name="checkmark" size={18} color={colors.bg} />
+              </CheckDraw>
+            ) : big ? (
+              <Text style={{ fontWeight: '600' }}>Done</Text>
+            ) : null}
           </Pressable>
         </Row>
+        </View>
       ))}
     </Card>
   );

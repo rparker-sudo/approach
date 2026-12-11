@@ -1,6 +1,6 @@
 # Approach Strength — build snapshot
 
-*As of November 20, 2026: **v2.4.2 (program planner v3, Parts A–D) approved for deploy November 20, 2026** (merged into local `main`; live once Ryan pushes `main`), on 2.4.1. Flags: `plannerV3` on (new), `generatorV3` on, `catalogV3` on, `rackRotation` on.*
+*As of December 10, 2026: **v2.5.0 (new look, Pause, athlete rack picks; Parts A–F) approved for deploy December 10, 2026** (merged into local `main`; live once Ryan runs migration 018 and pushes `main`), on 2.4.4. Flags: `clockPause`, `rackAssign`, `rackPick`, `uiRedesign250` on (new); earlier flags unchanged.*
 
 **What it is:** a weight-training, nutrition and planning app for volleyball athletes and coaches, and (from 2.3.0) for personal trainers with adult clients ("general" teams). Product name **Approach Strength** (since 2.2.1, D-035). Home-screen short name: "Approach". App: https://app.approachstrength.com. Website: https://approachstrength.com.
 
@@ -60,12 +60,12 @@
 | Layer | What's used |
 |---|---|
 | Platforms | iPhone (Expo Go only) and mobile web browsers (GitHub Pages). The coach board is web-first (also works on iPad). |
-| Frontend | Expo SDK 58, React Native 0.88, React 19, Expo Router, TypeScript, react-native-web. |
+| Frontend | Expo SDK 58, React Native 0.88, React 19, Expo Router, TypeScript, react-native-web. From 2.5.0: `react-native-reanimated` 4.7.1 and `react-native-worklets` 0.13.0 (pinned; native effects only, web uses CSS). |
 | Backend / database | Supabase: Postgres, REST API, Realtime (`live_progress`, `test_sessions`, `test_results`, `rack_groups`, `rack_group_members`, `station_runs`), row-level security, security-definer RPCs, `pg_cron` for the monthly archive purge. |
 | Auth | Supabase Auth, email + password ("Confirm email" on). |
 | On-device storage | AsyncStorage (`localStorage` in browsers). |
 | Hosting | App: GitHub Pages via GitHub Actions on push to `main` (custom domain `app.approachstrength.com`). Website: GitHub Pages from `main` of `rparker-sudo/approachstrength-site` (custom domain `approachstrength.com`). Both repositories are public. |
-| Dev tooling | TypeScript, ESLint, the Python site and legal-page builders (`scripts/build-site.py`, `scripts/build-legal-pages.py`), the brand SVG builder (`scripts/build-brand-svgs.py`, fontTools), logic checks in `scripts/checks/` (run with `sh scripts/checks/run-all.sh`), SQL tests in `supabase/tests/`. None of it ships in the app. |
+| Dev tooling | TypeScript, ESLint, Playwright (browser suites, dev only, from 2.5.0), the Python site and legal-page builders (`scripts/build-site.py`, `scripts/build-legal-pages.py`), the brand SVG builder (`scripts/build-brand-svgs.py`, fontTools), logic checks in `scripts/checks/` (run with `sh scripts/checks/run-all.sh`), SQL tests in `supabase/tests/`. None of it ships in the app. |
 
 ---
 
@@ -298,6 +298,15 @@ $0 now. Future: Apple Developer Program $99/year; Supabase Pro about $25/month i
 ---
 
 ## 8. Known gaps, judgment calls and checks
+
+**2.5.0 (new look, Pause, athlete rack picks; `docs/specs/v2.5.0.md`; report `reports/v2.5.0-acceptance.md`):** branch `v2.5.0` from `21f8add` (audit merge). Parts: WIP/data `cfa55d6`, A `53d6692`, B `f404174`, C `3c37d4c`, D `a0ffff6`, E `1b73108`, F `4555e16`; then checks, the audit fixes `3c2e770` and `327d597`, test edits `9d84596` and `12a3c07`, and the report. **Approved by Ryan on December 10, 2026.** Ryan runs migration 018, then pushes `main` and tag `v2.5.0`.
+- **What was deployed:** the redesign on every screen with effects E1–E8 (board flat and static); Pause; easier rack assignment; daily racks with athlete picks; training display P1–P5; S1, S2 and rack groups of 3–4 for minors.
+- **Data:** migration **018** adds `paused_at` on `station_runs` and `rack_clocks`; `day` and `max_size` on `rack_groups`; `teams.rack_size`; the coach update policy on `rack_clocks` (Ryan, during the build); functions `rack_counts`, `pick_my_rack`, day-aware `save_racks`, `my_rack`, `my_rack_order`, `my_rack_clock`, `save_my_rack_clock`. Past days' racks and picks are deleted on the coach's next rack call (amended Dec 10 after the audit). No program JSON key.
+- **Flags:** `clockPause`, `rackAssign`, `rackPick`, `uiRedesign250` **new, on**. `uiRedesign250` and the old styles are removed in 2.5.1.
+- **Dependencies:** `react-native-reanimated` 4.7.1 and `react-native-worklets` 0.13.0, pinned exactly; `playwright` (dev only). Web JavaScript +0.7% (Reanimated stays out of the web bundle; web effects are CSS only).
+- **No website change; no domain, DNS, repo-variable, Pages or Supabase setting change** beyond migration 018.
+- **Checks:** `tsc`, lint, `build:web`, `run-all.sh` (25) pass, website checks via the Python 3.9 wrapper; SQL suites fresh and upgrade with Postgres 17 locally (`rls-2.5.0` 8/8), plus a last-place race test; browser suites run for the first time since 2.4.2: v231, v240-p1, v240-p2, v241 pass; v230 (1) and v242 (16) fail identically on `main` (Ryan: don't block). Test edits approved by Ryan: `v221-check` (dark error colour), `browser-v240-p1` (set label), `browser-v240-p2` (today's rack).
+- **Not checked:** effects on a real phone (no full Xcode; Ryan chose to skip); coach Pause against a live Supabase. **Not built:** Progress stat cards, E8 sheet spring.
 
 **2.4.4 (board fit and drag polish; founder requests of December 1, 2026; report `reports/v2.4.4-acceptance.md`):** branch `v2.4.4` from `bdcb02d`: `99a66cf` (changes), `54a22d2` (version, changelog, report). **Approved by Ryan on December 1, 2026.** Ryan pushes `main` and tag `v2.4.4`.
 - **What was deployed:** the live view by rack never pages (tiles shrink, compact one-line tiles below 160 × 120 px; unracked athletes show only once started); rack rings on the board all day on rack rotation days (coach's clock, else each rack's own clock, else waiting); a floating dragged name pinned under the pointer on the rack screens.

@@ -152,3 +152,28 @@ export function suggestRack(racks: { userIds: string[] }[]): number {
   });
   return best;
 }
+
+/** 2.5.0 Rack size (C2): the rack's own, else 3 on a load-test day, else the team default, else 4. Same rule as rack_counts(). */
+export function rackSizeOf(own: number | null | undefined, teamDefault: number | null | undefined, loadTest: boolean): number {
+  return own ?? (loadTest ? 3 : teamDefault ?? 4);
+}
+
+/**
+ * 2.5.0 F66c Fill racks: places only the No rack athletes, using the balanced mix and each rack's size, without moving
+ * anyone already placed. Returns the new racks and how many didn't fit.
+ */
+export function fillNoRack<R extends { userIds: string[] }>(racks: R[], sizes: number[], noRack: RackAthlete[], rng: Rng = Math.random): { racks: R[]; didntFit: number } {
+  const next = racks.map((r) => ({ ...r, userIds: [...r.userIds] }));
+  if (!next.length || !noRack.length) return { racks: next, didntFit: noRack.length };
+  // Balanced groups, dealt out one from each group in turn so each rack gets a mix.
+  const groups = autoAssign(noRack, next.length, 'balanced', rng);
+  const order: RackAthlete[] = [];
+  for (let k = 0; order.length < noRack.length; k++) groups.forEach((g) => g[k] && order.push(g[k]));
+  let didntFit = 0;
+  for (const a of order) {
+    const room = next.map((r, i) => ({ i, n: r.userIds.length })).filter((x) => x.n < sizes[x.i]).sort((x, y) => x.n - y.n)[0];
+    if (room) next[room.i].userIds.push(a.userId);
+    else didntFit++;
+  }
+  return { racks: next, didntFit };
+}

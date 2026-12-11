@@ -1,4 +1,5 @@
 import tokens from './brand-tokens.json';
+import { FLAGS } from './flags';
 
 /**
  * Approach Strength theme, generated from brand-tokens.json (the brand source of truth).
@@ -28,8 +29,16 @@ const P = tokens.color.palette;
 export const PALETTE = P;
 
 function build(mode: ThemeName) {
-  const t = tokens.color[mode];
+  const R = tokens.color.redesign250;
+  // 2.5.0 D1: Mist page and Chalk cards in light, behind the flag.
+  const t = FLAGS.uiRedesign250 && mode === 'light' ? { ...tokens.color.light, ...R.light } : tokens.color[mode];
   return {
+    redesign: FLAGS.uiRedesign250,
+    /** E2: light cards get shadowSm; dark cards a hairline plus a 1 px top highlight. Never on the board. */
+    shadowSm: FLAGS.uiRedesign250 && mode === 'light' ? R.shadowSm.light : null,
+    shadowSheet: FLAGS.uiRedesign250 && mode === 'light' ? R.shadowSheet.light : null,
+    topHighlight: FLAGS.uiRedesign250 && mode === 'dark' ? R.topHighlight.dark : null,
+    scrim: FLAGS.uiRedesign250 ? R.scrim[mode] : 'rgba(0,0,0,0.5)',
     mode,
     bg: t.background,
     card: t.surface,
@@ -38,6 +47,8 @@ function build(mode: ThemeName) {
     ink: t.textPrimary,
     muted: t.textSecondary,
     faint: t.textMuted,
+    /** 2.5.0 D1: outlines for chips, buttons, Place and fields (3:1); `line` stays for hairlines. */
+    controlLine: t.borderControl,
     primaryBg: t.actionPrimaryBg,
     primaryText: t.actionPrimaryText,
     /** Reserved for progress, PRs and streaks. */

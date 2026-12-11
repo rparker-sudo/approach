@@ -6,6 +6,7 @@ import { stationFor } from '../lib/stations';
 import { useTeams } from '../lib/team';
 import type { Session } from '../lib/types';
 import { Card, colors, Text } from './ui';
+import { dateKey, today } from '../lib/calendar';
 
 /** F29b: Today before a Stations session: Part 1 (together) and the athlete's first station. */
 export default function StationsCard({ teamId, session, exercises }: { teamId: string; session: Session; exercises: ResolvedExercise[] }) {
@@ -15,7 +16,7 @@ export default function StationsCard({ teamId, session, exercises }: { teamId: s
     if (syncing) return;
     let alive = true;
     backend
-      .listRacks(teamId)
+      .listRacks(teamId, dateKey(today()))
       .then((r) => {
         if (!alive) return;
         const i = [...r].sort((a, b) => a.sortOrder - b.sortOrder).findIndex((x) => x.userIds.length > 0);

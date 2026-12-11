@@ -49,7 +49,7 @@ Flows continue the numbering from the 2.4.5 drafts: **F65 to F67**, then **F70 t
 - **Pause freezes everything:** the room clock, the board, athletes' rotate countdowns and athletes' own rest timers.
 - **Labels:** "Pick your rack" and "Paused".
 - **Names on racks** (Legal ruling, Dec 9): athletes see names on each rack, by the board-name rules: only athletes with board consent who aren't hidden, in the team's board-name format; anyone else shows as "Athlete". Unplaced athletes are never listed to teammates.
-- **Picks never show after their day** and are deleted on the team's next rack use (Ryan, Dec 10).
+- **Picks never show after their day** and are deleted on the coach's next rack use (Ryan, Dec 10: athletes' calls never delete).
 - **Rack clocks:** an athlete's phone can start its rack's clock, as built. A coach clock overrides the rack clocks: when the coach runs, pauses or resumes the room clock, every rack follows it.
 - **Trainer teams:** no racks, no pick card, no Pause. The client rack card stays as built (it renders nothing without a rack).
 - **Redesign picks:** Today A (cards), Workout rest A (docked ring), Team home B (logbook rows), Board B (scoreboard numeral). Progress, racks and sign-in as drawn. Part C as drawn.
@@ -234,7 +234,7 @@ Choose where you'll lift today.
 ### F67c. Coach side (no new screen)
 - Picks appear live on the F66 racks screen. Anyone who hasn't picked is in **No rack**. There is no "didn't pick" label and no count of absent athletes.
 - **Late arrival with every rack full:** the athlete sees "All racks are full. Your coach will place you." The coach places them (F66b) or raises the rack size. A rack never goes over its size from a pick.
-- Membership clears each day; rack names and sizes carry over. Picks never show after their day and are deleted on the team's next rack use.
+- Membership clears each day; rack names and sizes carry over. Picks never show after their day and are deleted on the coach's next rack use.
 
 ### F67d. Board and teammates (G-4)
 - Board keeps F9b: rack sections with "Rack 2 · 3 athletes", names as today. **Not added:** rack size, "Full", No rack counts, who picked, pick times, move tags.
@@ -569,4 +569,4 @@ Old values replaced: muted `#6B7078` (3.95 on Carbon, 3.38 on Graphite, 4.45 on 
 - **Build with Rack rotation:** makes empty racks with names only. Each day starts empty with those names.
 - **Flag turned off mid-pause:** clients ignore `paused_at` and the coach restarts the block.
 - **2.4.3 Start screen** (`src/app/start/[teamId].tsx`, round 6): keeps Who's here (coach's device only) and Start, and drops its build-racks-from-Who's-here step. The racks screen's Start opens it. Late arrivals join the smallest rack with room, else the coach places them.
-- **Pick deletion** (round 6): past-day picks never show and are deleted on the team's next rack use; no scheduled job.
+- **Pick deletion** (round 6): past-day picks never show and are deleted on the coach's next rack use (amended Dec 10); no scheduled job.

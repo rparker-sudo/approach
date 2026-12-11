@@ -1,16 +1,17 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Body, Button, Card, Chip, ChipRow, colors, Field, H2, Label, Note, Row, Screen, Stepper, Text } from '../components/ui';
+import { Platform, Pressable, View } from 'react-native';
+import { Body, Button, Card, Chip, ChipRow, colors, Field, H2, Label, Note, Row, Screen, SearchField, Stepper, Text } from '../components/ui';
 import { LEVEL_NAME } from '../lib/athlete';
 import { backend, Member } from '../lib/backend';
 import { showAlert } from '../lib/dialog';
-import { autoAssign, METHODS, RACK_HINTS, rackCountFor, RackMethod, sizeSummary, suggestRack } from '../lib/racks';
+import { autoAssign, fillNoRack, METHODS, RACK_HINTS, rackCountFor, RackMethod, rackSizeOf, sizeSummary, suggestRack } from '../lib/racks';
 import { useTeams } from '../lib/team';
 import { FLAGS } from '../lib/flags';
 import RackBoard from '../components/RackBoard';
+import { dateKey, today } from '../lib/calendar';
 
-type Draft = { name: string; userIds: string[] };
+type Draft = { name: string; userIds: string[]; size?: number | null };
 
 /**
  * Team → Racks (D-026, rack-groups R2–R6). Count or size, who's here today (a temporary filter, never stored as
@@ -36,6 +37,12 @@ export default function RacksScreen() {
   const [undo, setUndo] = useState<{ label: string; prev: Draft[] } | null>(null);
   const [setupOpen, setSetupOpen] = useState<boolean | null>(null);
   const [preview, setPreview] = useState(false); // an auto-assign or by-hand preview waiting for Apply
+  // 2.5.0 F66 (rackAssign): search, Rack size, and what changes the toasts and hints.
+  const [query, setQuery] = useState('');
+  const [loadTest, setLoadTest] = useState(false);
+  const [rotating, setRotating] = useState(false);
+  const [online, setOnline] = useState(() => Platform.OS !== 'web' || typeof navigator === 'undefined' || navigator.onLine);
+  const day = dateKey(today());
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -49,18 +56,33 @@ export default function RacksScreen() {
   useEffect(() => {
     let alive = true;
     backend
-      .listRacks(teamId)
+      .listRacks(teamId, day)
       .then((r) => {
         if (!alive) return;
-        const d = r.map((x) => ({ name: x.name, userIds: x.userIds }));
+        const d = r.map((x) => ({ name: x.name, userIds: x.userIds, size: x.maxSize ?? null }));
         setSaved(d);
         setDraft(d);
       })
       .catch(() => alive && setSaved([]));
+    if (FLAGS.rackAssign) {
+      backend.getTestSessions([teamId], day).then((x) => alive && setLoadTest(x.some((s) => s.battery === 'full' || s.battery === 'mid'))).catch(() => {});
+      backend.getStationRun(teamId, day).then((r) => alive && setRotating(!!r && !r.endedAt)).catch(() => {});
+    }
+    // shortcut: web only (navigator.onLine); native has no network module installed, so it never shows offline.
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('online', up);
+      window.addEventListener('offline', down);
+    }
     return () => {
       alive = false;
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('online', up);
+        window.removeEventListener('offline', down);
+      }
     };
-  }, [teamId]);
+  }, [teamId, day]);
 
   if (!team) return <Screen><Body muted>Team not found.</Body></Screen>;
   // 2.3.0 design §S1b: Clients wording in general teams.
@@ -97,7 +119,7 @@ export default function RacksScreen() {
     const go = async () => {
       setBusy(true);
       try {
-        await backend.saveRacks(teamId, draft);
+        await backend.saveRacks(teamId, draft, day);
         setSaved(draft);
         setPreview(false);
         showAlert('Racks saved', g ? 'Clients see their rack on Today.' : 'Athletes see their rack on the Lift screen.');
@@ -117,16 +139,21 @@ export default function RacksScreen() {
 
   // A preview from auto-assign (or "assign by hand") replaces everything, so it waits for Apply; single moves on saved
   // racks save on their own.
-  const live = FLAGS.coachTools243 && !!saved?.length && !preview;
+  const assign = FLAGS.rackAssign && !g;
+  const live = (FLAGS.coachTools243 && !!saved?.length && !preview) || (assign && !!saved?.length);
+  const teamSize = team.settings.rackSize;
+  const sizes = (draft ?? []).map((r) => rackSizeOf(r.size, teamSize, loadTest));
+  const minors = roster.some((m) => m.isMinor);
   function persist(next: Draft[], after?: () => void) {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       try {
-        await backend.saveRacks(teamId, next);
+        await backend.saveRacks(teamId, next, day);
         setSaved(next);
         after?.();
       } catch (e) {
-        showAlert("Couldn't save racks", e instanceof Error ? e.message : 'Try again.');
+        if (assign) showAlert("Couldn't save racks. Try again.");
+        else showAlert("Couldn't save racks", e instanceof Error ? e.message : 'Try again.');
       }
     }, 400);
   }
@@ -217,6 +244,104 @@ export default function RacksScreen() {
       </Card>
     </>
   );
+
+  if (assign) {
+    const open = setupOpen ?? false;
+    const pool = (ids: Member[]) => ids.filter((m) => !followingOther.includes(m.userId)).map((m) => ({ userId: m.userId, level: m.level ?? null, position: m.position ?? null, groupId: m.groupId ?? null }));
+    const onRacks = (draft ?? []).reduce((n, r) => n + r.userIds.length, 0);
+    const fill = () => {
+      if (!draft) return;
+      const res = fillNoRack(draft, sizes, pool(unassigned));
+      onBoardChange(res.racks, res.didntFit ? `${res.didntFit} athlete${res.didntFit === 1 ? '' : 's'} didn't fit. Raise the rack size or place them by hand` : 'Everyone has a rack');
+    };
+    const shuffle = () =>
+      showAlert('Shuffle everyone?', 'Racks athletes picked will change.', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Shuffle',
+          onPress: () => {
+            if (!draft?.length) return;
+            const groups = autoAssign(pool(roster), draft.length, 'balanced');
+            onBoardChange(draft.map((r, i) => ({ ...r, userIds: (groups[i] ?? []).map((a) => a.userId) })), 'Racks saved');
+          },
+        },
+      ]);
+    return (
+      <View style={{ flex: 1 }}>
+        <Screen>
+          <Stack.Screen options={{ title: 'Racks' }} />
+          {draft?.length ? (
+            <>
+              <Row style={{ justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                <Button small kind="ghost" title="Shuffle everyone" disabled={!online} onPress={shuffle} />
+                <Button small title="Fill racks" disabled={!online || !unassigned.length} onPress={fill} />
+              </Row>
+              <SearchField label="Find an athlete" value={query} onChange={setQuery} />
+              <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <Row style={{ gap: 8 }}>
+                  <Label>Rack size</Label>
+                  <Stepper value={teamSize ?? 4} min={1} max={6} names={['Fewer', 'More']} onChange={(v) => t.updateTeamSettings(teamId, { rackSize: v }).catch(() => showAlert("Couldn't save racks. Try again."))} />
+                </Row>
+                <Text style={{ fontSize: 13, color: colors.muted }}>{`${unassigned.length} of ${roster.length} have no rack`}</Text>
+              </Row>
+              {/* Coach-only training hints (Y1, Y3): computed here, never stored or sent. */}
+              {minors ? <Text style={{ fontSize: 13, color: colors.muted }}>Suggested: 3 per bar.</Text> : null}
+              {minors && onRacks > 10 ? <Text style={{ fontSize: 13, color: colors.muted }}>Suggested: one coach for up to 15 high school athletes, or 10 in middle school.</Text> : null}
+              {!online ? <Text style={{ fontSize: 13, color: colors.muted }}>Connect to place athletes.</Text> : null}
+              <Text style={{ fontSize: 13, color: colors.muted }}>Use neutral names. Groups show on the team board.</Text>
+              <RackBoard
+                racks={draft}
+                roster={roster}
+                general={false}
+                onChange={onBoardChange}
+                onRename={onRename}
+                logbook={{
+                  query,
+                  sizes,
+                  minors,
+                  rotating,
+                  offline: !online,
+                  onClearSearch: () => setQuery(''),
+                  onSetSize: (i, size) => {
+                    const next = draft.map((r, k) => (k === i ? { ...r, size } : r));
+                    setDraft(next);
+                    if (live) persist(next);
+                  },
+                }}
+              />
+              <Button
+                kind="ghost"
+                title="Add a rack"
+                onPress={() => {
+                  const next = [...draft, { name: `Rack ${draft.length + 1}`, userIds: [], size: null }];
+                  setDraft(next);
+                  persist(next);
+                }}
+              />
+              {/* C1: this screen is the coach's final check; Start opens the Start screen (Who's here and the clock). */}
+              {FLAGS.rackPick ? <Button title="Start" onPress={() => router.push({ pathname: '/start/[teamId]', params: { teamId } })} /> : null}
+            </>
+          ) : saved ? (
+            <View style={{ gap: 6 }}>
+              <H2>No racks today.</H2>
+              <Body muted>Split your team into racks so everyone knows where to go.</Body>
+              {!open ? <Button title="Set up racks" onPress={() => setSetupOpen(true)} /> : null}
+            </View>
+          ) : null}
+          {open && !draft?.length ? setup : null}
+          {draft?.length && preview ? <Button title={busy ? 'Saving…' : 'Apply'} disabled={busy || !changed} onPress={apply} /> : null}
+        </Screen>
+        {undo ? (
+          <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.ink }}>
+            <Text style={{ flex: 1, color: colors.bg, fontSize: 14 }}>{`${undo.label}.`}</Text>
+            <Pressable accessibilityRole="button" onPress={doUndo} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
+              <Text style={{ color: colors.bg, fontSize: 15, fontWeight: '700' }}>Undo</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
 
   if (FLAGS.coachTools243) {
     const open = setupOpen ?? !saved?.length;

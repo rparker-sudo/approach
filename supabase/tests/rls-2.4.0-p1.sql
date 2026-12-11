@@ -66,6 +66,6 @@ update live_progress set position_index = 12 where team_id = :'A';
 select position_index from live_progress where team_id = :'A';
 \echo == my_rack returns the athlete order in the rack group (expect 0 errors; my_index 0)
 set role authenticated;
-select pg_temp.u(:'CA'); select save_racks(:'A', jsonb_build_array(jsonb_build_object('name', 'Rack 1', 'users', jsonb_build_array(:'AV'))));
-select pg_temp.u(:'AV'); select rack_name, partners, my_index from my_rack(:'A');
+select pg_temp.u(:'CA'); select save_racks(:'A', jsonb_build_array(jsonb_build_object('name', 'Rack 1', 'users', jsonb_build_array(:'AV'))), current_date);
+select pg_temp.u(:'AV'); select rack_name, partners, my_index from my_rack(:'A', current_date);
 reset role;

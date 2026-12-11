@@ -107,7 +107,7 @@ function TrainerProgram({ program }: { program: Program }) {
   }
   function extend() {
     const add = Array.from({ length: 4 }, (_, i) => {
-      const w = adultWave(program.goal ?? 'strength', i + 1);
+      const w = adultWave(program.goal ?? 'strength', i + 1, weeks + i + 1);
       return { rpe: w.rpe, ...(w.deload ? { deload: true } : {}), schedule: plans[weeks - 1]?.schedule };
     });
     save({ weeks: [...plans, ...add].slice(0, 16) });

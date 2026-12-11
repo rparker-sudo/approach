@@ -5,6 +5,21 @@ import { LEVEL_NAME } from '../lib/athlete';
 import type { Member } from '../lib/backend';
 import { dropTarget, moveAthlete, swapAthletes, type RackDraft, type Rect } from '../lib/rackMoves';
 import { colors, Field, Icon, Text } from './ui';
+import { showAlert } from '../lib/dialog';
+
+/** 2.5.0 F66 (rackAssign): the logbook layout: search, No rack first, Place buttons, Rack size per rack, coach-only hints. */
+export type Logbook = {
+  query: string;
+  /** Each rack's Rack size (its own, else the default). */
+  sizes: number[];
+  /** The team has a minor: Y1/Y5 "Suggested: 3 per bar." when a rack passes 4. */
+  minors: boolean;
+  /** A rotation clock is running: moves take effect at the next rotation. */
+  rotating: boolean;
+  offline: boolean;
+  onSetSize: (index: number, size: number | null) => void;
+  onClearSearch: () => void;
+};
 
 /** Mutable holder for gesture/layout bookkeeping that is never read to render (event handlers only). */
 class Bag<T extends object> {
@@ -32,12 +47,14 @@ export default function RackBoard({
   general,
   onChange,
   onRename,
+  logbook,
 }: {
   racks: RackDraft[];
   roster: Member[];
   general: boolean;
   onChange: (next: RackDraft[], label: string) => void;
   onRename: (index: number, name: string) => void;
+  logbook?: Logbook;
 }) {
   const [moving, setMoving] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -64,7 +81,10 @@ export default function RackBoard({
   const nameOf = (u: string) => member(u)?.name ?? (general ? 'Client' : 'Athlete');
   const placed = new Set(racks.flatMap((r) => r.userIds));
   const unassigned = roster.filter((m) => !placed.has(m.userId)).map((m) => m.userId);
-  const rackName = (i: number | null) => (i == null ? 'Unassigned' : racks[i]?.name || `Rack ${i + 1}`);
+  const rackName = (i: number | null) => (i == null ? (logbook ? 'No rack' : 'Unassigned') : racks[i]?.name || `Rack ${i + 1}`);
+  const lb = logbook;
+  const q = lb?.query.trim().toLowerCase() ?? '';
+  const matches = (u: string) => !q || nameOf(u).toLowerCase().includes(q);
 
   const measureAll = () => {
     const cols: typeof geo.rects.cols = [];
@@ -97,9 +117,56 @@ export default function RackBoard({
       if (next !== racks) onChange(next, `${nameOf(userId)} and ${nameOf(t.userId)} swapped`);
     } else {
       const next = moveAthlete(racks, userId, t.index);
-      if (next !== racks) onChange(next, `${nameOf(userId)} moved to ${rackName(t.index)}`);
+      if (next !== racks) onChange(next, lb ? placedLabel(userId, t.index, next) : `${nameOf(userId)} moved to ${rackName(t.index)}`);
     }
     tick();
+  };
+
+  /** F66b toasts: "Jordan M. placed on Rack 2." (+ over size), or "joins Rack 3 at the next rotation." */
+  const placedLabel = (u: string, i: number | null, next: RackDraft[]) => {
+    if (lb?.rotating && i != null) return `${nameOf(u)} joins ${rackName(i)} at the next rotation`;
+    const n = i == null ? 0 : next[i].userIds.length;
+    const size = i == null ? 0 : lb!.sizes[i];
+    return `${nameOf(u)} placed on ${rackName(i)}${i != null && n > size ? `. ${rackName(i)} has ${n}, rack size is ${size}` : ''}`;
+  };
+  /** F66b phone and keyboard path: the "Move Jordan M. to..." sheet. */
+  const moveSheet = (u: string) =>
+    showAlert(`Move ${nameOf(u)} to...`, undefined, [
+      ...racks.map((r, i) => ({ text: `${rackName(i)} · ${r.userIds.length} / ${lb!.sizes[i]}`, onPress: () => commit(u, { kind: 'move', index: i }) })),
+      { text: 'No rack', onPress: () => commit(u, { kind: 'move', index: null }) },
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  const sizeSheet = (i: number) =>
+    showAlert('Set rack size for this rack', rackName(i), [
+      ...[1, 2, 3, 4, 5, 6].map((n) => ({ text: `${n}`, onPress: () => lb!.onSetSize(i, n) })),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+
+  const dragStart = (u: string, x: number, y: number) => {
+    measureAll();
+    setMoving(null);
+    setDragging(u);
+    const r = geo.rects.chips.find((c) => c.userId === u)?.rect;
+    const start = { userId: u, x, y, offX: r ? x - r.x : 24, offY: r ? y - r.y : 22, w: r?.w ?? 220, h: r?.h ?? 52, ox: 0, oy: 0 };
+    // The ghost is absolute inside this board: subtract the board's own window origin (web: read now; native: measured).
+    const o = rootOrigin();
+    setGhost(o ? { ...start, ox: o.x, oy: o.y } : start);
+    if (!o) geo.root?.measureInWindow((ox, oy) => setGhost((gh) => (gh ? { ...gh, ox, oy } : gh)));
+    tick();
+  };
+  const dragMove = (u: string, x: number, y: number) => {
+    // Web: re-read the origin each move, so scrolling mid-drag keeps the name under the pointer.
+    const o = rootOrigin();
+    setGhost((gh) => (gh ? { ...gh, x, y, ...(o ? { ox: o.x, oy: o.y } : null) } : gh));
+    const t = dropTarget({ x, y }, geo.rects.cols, geo.rects.chips, u);
+    setOver(t ? (t.kind === 'swap' ? `chip:${t.userId}` : `col:${t.index == null ? 'u' : t.index}`) : null);
+  };
+  const dragEnd = (u: string, x: number, y: number) => {
+    const t = dropTarget({ x, y }, geo.rects.cols, geo.rects.chips, u);
+    setDragging(null);
+    setOver(null);
+    setGhost(null);
+    commit(u, t);
   };
 
   const tapChip = (u: string) => {
@@ -177,32 +244,9 @@ export default function RackBoard({
               const k = a.slice(5);
               commit(u, { kind: 'move', index: k === 'u' ? null : Number(k) });
             }}
-            onDragStart={(x, y) => {
-              measureAll();
-              setMoving(null);
-              setDragging(u);
-              const r = geo.rects.chips.find((c) => c.userId === u)?.rect;
-              const start = { userId: u, x, y, offX: r ? x - r.x : 24, offY: r ? y - r.y : 22, w: r?.w ?? 220, h: r?.h ?? 52, ox: 0, oy: 0 };
-              // The ghost is absolute inside this board: subtract the board's own window origin (web: read now; native: measured).
-              const o = rootOrigin();
-              setGhost(o ? { ...start, ox: o.x, oy: o.y } : start);
-              if (!o) geo.root?.measureInWindow((ox, oy) => setGhost((gh) => (gh ? { ...gh, ox, oy } : gh)));
-              tick();
-            }}
-            onDragMove={(x, y) => {
-              // Web: re-read the origin each move, so scrolling mid-drag keeps the name under the pointer.
-              const o = rootOrigin();
-              setGhost((gh) => (gh ? { ...gh, x, y, ...(o ? { ox: o.x, oy: o.y } : null) } : gh));
-              const t = dropTarget({ x, y }, geo.rects.cols, geo.rects.chips, u);
-              setOver(t ? (t.kind === 'swap' ? `chip:${t.userId}` : `col:${t.index == null ? 'u' : t.index}`) : null);
-            }}
-            onDragEnd={(x, y) => {
-              const t = dropTarget({ x, y }, geo.rects.cols, geo.rects.chips, u);
-              setDragging(null);
-              setOver(null);
-              setGhost(null);
-              commit(u, t);
-            }}
+            onDragStart={(x, y) => dragStart(u, x, y)}
+            onDragMove={(x, y) => dragMove(u, x, y)}
+            onDragEnd={(x, y) => dragEnd(u, x, y)}
           />
         ))}
         {!ids.length ? <Text style={{ fontSize: 13, color: colors.muted }}>{index == null ? `Everyone has a rack.` : `Drop ${word}s here.`}</Text> : null}
@@ -222,6 +266,88 @@ export default function RackBoard({
     );
   };
 
+  /** 2.5.0 F66a: one logbook group (No rack or a rack): heading with count and Place, then 44 pt rows. */
+  const section = (index: number | null, ids: string[]) => {
+    const key = index == null ? 'u' : String(index);
+    const hot = over === `col:${key}`;
+    const shown = ids.filter(matches);
+    const n = ids.length;
+    const size = index == null ? 0 : lb!.sizes[index];
+    const here = !!moving && (index == null ? !placed.has(moving) : racks[index]?.userIds.includes(moving));
+    const head = `${rackName(index).toUpperCase()} · ${n}${index == null ? '' : ` / ${size}`}`;
+    const levels = ids.map((u) => member(u)?.level);
+    return (
+      <View
+        key={key}
+        ref={((v: Measurable | null) => {
+          geo.cols.set(key, v);
+        }) as never}
+        style={{ gap: 0, borderRadius: 12, borderWidth: hot ? 2 : 0, borderColor: colors.ink, paddingVertical: 4 }}
+      >
+        <View accessibilityRole="header" accessibilityLabel={`${rackName(index)}, ${n} ${word}${n === 1 ? '' : 's'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+          {index != null && editing === index ? (
+            <View style={{ flex: 1 }}>
+              <Field label={`Rack ${index + 1} name`} value={racks[index].name} maxLength={20} autoFocus onChangeText={(v) => onRename(index, v.slice(0, 20))} onBlur={() => setEditing(null)} onSubmitEditing={() => setEditing(null)} />
+            </View>
+          ) : (
+            <Pressable disabled={index == null} accessibilityRole={index == null ? undefined : 'button'} accessibilityLabel={index == null ? undefined : `Rename ${rackName(index)}`} onPress={() => index != null && setEditing(index)} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', letterSpacing: 1.5, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{head}</Text>
+            </Pressable>
+          )}
+          {index != null ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Set rack size for ${rackName(index)}`} onPress={() => sizeSheet(index)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="ellipsis" size={18} color={colors.muted} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={moving ? (here ? `${nameOf(moving)} is here` : `Place ${nameOf(moving)} on ${rackName(index)}.`) : `Place on ${rackName(index)}`}
+            accessibilityState={{ disabled: !moving || here || lb!.offline }}
+            disabled={!moving || here || lb!.offline}
+            onPress={() => {
+              commit(moving!, { kind: 'move', index });
+              setMoving(null);
+            }}
+            style={{ minHeight: 44, minWidth: 72, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: colors.controlLine, opacity: !moving || here || lb!.offline ? 0.5 : 1 }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '600' }}>{here ? 'Here' : 'Place'}</Text>
+          </Pressable>
+        </View>
+        {/* Coach-only lines (never on athlete phones, the board, the pick card or rack labels). */}
+        {index != null && n > size ? <Text style={{ fontSize: 13, color: colors.muted, paddingTop: 4 }}>Over the rack size.</Text> : null}
+        {index != null && lb!.minors && n >= 5 ? <Text style={{ fontSize: 13, color: colors.muted, paddingTop: 4 }}>Suggested: 3 per bar.</Text> : null}
+        {index != null && n > 0 && levels.every((l) => l === 1) ? <Text style={{ fontSize: 13, color: colors.muted, paddingTop: 4 }}>All beginners: check this rack.</Text> : null}
+        {shown.map((u) => {
+          const m = member(u);
+          return (
+            <Chip
+              key={u}
+              userId={u}
+              name={nameOf(u)}
+              level={m?.level ? LEVEL_NAME[m.level] : null}
+              position={m?.position ?? null}
+              selected={moving === u}
+              dragging={dragging === u}
+              hot={over === `chip:${u}`}
+              logbook={{ confirmed: !!m?.levelConfirmed, where: rackName(index), onMore: () => moveSheet(u) }}
+              setRef={(v) => geo.chips.set(u, v)}
+              onTap={() => setMoving(moving === u ? null : u)}
+              actions={[...racks.map((_, i) => i), null].filter((i) => i !== index).map((i) => ({ name: `move:${i ?? 'u'}`, label: `Move to ${rackName(i)}` }))}
+              onAction={(a) => {
+                const k = a.slice(5);
+                commit(u, { kind: 'move', index: k === 'u' ? null : Number(k) });
+              }}
+              onDragStart={(x, y) => dragStart(u, x, y)}
+              onDragMove={(x, y) => dragMove(u, x, y)}
+              onDragEnd={(x, y) => dragEnd(u, x, y)}
+            />
+          );
+        })}
+        {index == null && !n ? <Text style={{ fontSize: 13, color: colors.muted, paddingVertical: 8 }}>Everyone has a rack.</Text> : null}
+      </View>
+    );
+  };
+
   const gm = ghost ? member(ghost.userId) : null;
   return (
     <View
@@ -233,11 +359,37 @@ export default function RackBoard({
           ? `Drag ${aWord} to another rack, or onto someone to swap. Or tap a name, then a rack.`
           : `Press and hold ${aWord}, then drag to another rack or onto someone to swap. Or tap a name, then a rack.`}
       </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {/* 2.4.4: Unassigned is always there, so nothing shifts when a drag starts. */}
-        {column(null, unassigned)}
-        {racks.map((r, i) => column(i, r.userIds))}
-      </View>
+      {lb ? (
+        <>
+          {moving ? (
+            <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.controlLine }}>
+              <Text style={{ flex: 1, fontSize: 14 }} accessibilityLabel={`${nameOf(moving)} selected. Choose a rack.`}>{`Placing ${nameOf(moving)}. Tap Place on a rack.`}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setMoving(null)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
+                <Text style={{ fontSize: 14, fontWeight: '600' }}>Cancel</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {q && ![...unassigned, ...racks.flatMap((r) => r.userIds)].some(matches) ? (
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontSize: 14, color: colors.muted }}>{`No ${word} matches "${lb.query.trim()}".`}</Text>
+              <Pressable accessibilityRole="button" onPress={lb.onClearSearch} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', textDecorationLine: 'underline' }}>Clear search</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {/* F66a: No rack is pinned first, visible at 0. */}
+          <View style={{ gap: 12 }}>
+            {section(null, unassigned)}
+            {racks.map((r, i) => section(i, r.userIds))}
+          </View>
+        </>
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {/* 2.4.4: Unassigned is always there, so nothing shifts when a drag starts. */}
+          {column(null, unassigned)}
+          {racks.map((r, i) => column(i, r.userIds))}
+        </View>
+      )}
       {ghost ? (
         <View
           pointerEvents="none"
@@ -258,6 +410,39 @@ export default function RackBoard({
           <ChipFace name={nameOf(ghost.userId)} level={gm?.level ? LEVEL_NAME[gm.level] : null} position={gm?.position ?? null} selected highlight />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** 2.5.0 F66a logbook row: 44 pt, hairline, name, position chip, level chip (dashed while unconfirmed). Selected = 2 px ink outline + check. */
+function RowFace({ name, level, position, confirmed, selected, highlight }: { name: string; level: string | null; position: string | null; confirmed: boolean; selected: boolean; highlight: boolean }) {
+  const chip = (text: string, dashed: boolean) => (
+    <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderStyle: dashed ? 'dashed' : 'solid', borderColor: colors.controlLine }}>
+      <Text style={{ fontSize: 12, color: colors.muted }}>{text}</Text>
+    </View>
+  );
+  return (
+    <View
+      style={{
+        minHeight: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingLeft: 8,
+        paddingRight: 48,
+        borderRadius: selected || highlight ? 8 : 0,
+        borderWidth: selected || highlight ? 2 : 0,
+        borderColor: colors.ink,
+        borderBottomWidth: selected || highlight ? 2 : 1,
+        borderBottomColor: selected || highlight ? colors.ink : colors.line,
+      }}
+    >
+      {selected ? <Text style={{ fontSize: 14, fontWeight: '700' }}>✓</Text> : null}
+      <Text style={{ flex: 1, fontSize: 15, fontWeight: selected ? '700' : '500' }} numberOfLines={1}>
+        {name}
+      </Text>
+      {position ? chip(position, false) : null}
+      {level ? chip(level.slice(0, 3), !confirmed) : null}
     </View>
   );
 }
@@ -309,7 +494,9 @@ function Chip({
   onDragStart,
   onDragMove,
   onDragEnd,
+  logbook,
 }: {
+  logbook?: { confirmed: boolean; where: string; onMore: () => void };
   userId: string;
   name: string;
   level: string | null;
@@ -404,7 +591,8 @@ function Chip({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${name}${selected ? ', selected' : ''}`}
+        accessibilityLabel={selected ? `${name}, selected` : logbook ? `${name}, ${[position, level, logbook.where].filter(Boolean).join(', ').toLowerCase()}` : name}
+        accessibilityHint={logbook && !selected ? 'Choose a rack after selecting.' : undefined}
         accessibilityActions={actions}
         onAccessibilityAction={(e) => onAction(e.nativeEvent.actionName)}
         onPress={() => {
@@ -418,8 +606,13 @@ function Chip({
         }}
         delayLongPress={250}
       >
-        <ChipFace name={name} level={level} position={position} selected={selected} highlight={hot} />
+        {logbook ? <RowFace name={name} level={level} position={position} confirmed={logbook.confirmed} selected={selected} highlight={hot} /> : <ChipFace name={name} level={level} position={position} selected={selected} highlight={hot} />}
       </Pressable>
+      {logbook ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Move ${name} to...`} onPress={logbook.onMore} hitSlop={8} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="ellipsis" size={18} color={colors.muted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

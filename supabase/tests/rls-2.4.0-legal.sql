@@ -105,9 +105,9 @@ select count(*) as secrets, bool_and(length(decrypted_secret) = 64) as random_32
 
 \echo == #3 my_rack: one row, the caller's own index only (expect 0 errors)
 set role authenticated;
-select pg_temp.u(:'CA'); select save_racks(:'A', jsonb_build_array(jsonb_build_object('name', 'Rack 1', 'users', jsonb_build_array(:'AV', :'AW', :'AX'))));
+select pg_temp.u(:'CA'); select save_racks(:'A', jsonb_build_array(jsonb_build_object('name', 'Rack 1', 'users', jsonb_build_array(:'AV', :'AW', :'AX'))), current_date);
 select pg_temp.u(:'AW');
-select count(*) as rows, max(my_index) as wes_index from my_rack(:'A');
+select count(*) as rows, max(my_index) as wes_index from my_rack(:'A', current_date);
 reset role;
 select (select count(*) from rack_group_members where team_id = :'A' and user_id::text < :'AW') as expected_wes_index;
 select array_to_string(proargnames, ',') as my_rack_columns from pg_proc where proname = 'my_rack';
@@ -115,8 +115,8 @@ select array_to_string(proargnames, ',') as my_rack_columns from pg_proc where p
 create temp table rack_idx (u uuid, i int);
 grant all on rack_idx to authenticated;
 set role authenticated;
-select pg_temp.u(:'AV'); insert into rack_idx select :'AV', my_index from my_rack(:'A');
-select pg_temp.u(:'AW'); insert into rack_idx select :'AW', my_index from my_rack(:'A');
-select pg_temp.u(:'AX'); insert into rack_idx select :'AX', my_index from my_rack(:'A');
+select pg_temp.u(:'AV'); insert into rack_idx select :'AV', my_index from my_rack(:'A', current_date);
+select pg_temp.u(:'AW'); insert into rack_idx select :'AW', my_index from my_rack(:'A', current_date);
+select pg_temp.u(:'AX'); insert into rack_idx select :'AX', my_index from my_rack(:'A', current_date);
 reset role;
 select count(*) as rows, count(distinct i) as distinct_idx, min(i) as lo, max(i) as hi from rack_idx;

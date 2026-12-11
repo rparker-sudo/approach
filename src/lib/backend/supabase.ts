@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { resumeRackClocks, type RackClockRow } from '../stations';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import { COACH_TERMS_VERSION } from '../coachTerms';
@@ -73,6 +74,7 @@ type TeamRow = {
   default_warmup?: 'approach' | 'template' | 'none' | null;
   default_warmup_template_id?: string | null;
   limited_space?: boolean | null;
+  rack_size?: number | null;
 };
 
 /** team_members permission columns (migration 004). */
@@ -158,6 +160,7 @@ function toTeam(r: TeamRow): Team {
     defaultWarmup: r.default_warmup ?? d.defaultWarmup,
     defaultWarmupTemplateId: r.default_warmup_template_id ?? d.defaultWarmupTemplateId,
     limitedSpace: r.limited_space ?? d.limitedSpace,
+    rackSize: r.rack_size ?? d.rackSize,
   };
   return { id: r.id, name: r.name, joinCode: r.join_code, coachId: r.coach_id, coachName: r.coach?.name, createdAt: r.created_at, settings, kind: r.kind ?? 'volleyball', ...(r.gym_equipment ? { gymEquipment: r.gym_equipment as Equipment[] } : {}) };
 }
@@ -174,6 +177,7 @@ const SETTINGS_COLS: Record<keyof TeamSettings, string> = {
   defaultWarmup: 'default_warmup',
   defaultWarmupTemplateId: 'default_warmup_template_id',
   limitedSpace: 'limited_space',
+  rackSize: 'rack_size',
 };
 
 type TestRow = {
@@ -264,10 +268,16 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
   const TEAM_P4 = `${TEAM_P3},kind`;
   const TEAM_P5 = `${TEAM_P4},gym_equipment`;
   const TEAM_P6 = `${TEAM_P5},default_warmup,default_warmup_template_id,limited_space`;
+  const TEAM_P7 = `${TEAM_P6},rack_size`;
   // Falls back to older columns until migrations 011 / 010 / 009 / 006 / 004 have run.
-  let TEAM_SELECT = TEAM_P6;
+  let TEAM_SELECT = TEAM_P7;
   async function withTeamCols<T extends { error: { message: string } | null }>(run: (cols: string) => PromiseLike<T>): Promise<T> {
     let res = await run(TEAM_SELECT);
+    // 2.5.0: falls back until migration 018 has run.
+    if (TEAM_SELECT === TEAM_P7 && isMissing(res.error)) {
+      TEAM_SELECT = TEAM_P6;
+      res = await run(TEAM_SELECT);
+    }
     if (TEAM_SELECT === TEAM_P6 && isMissing(res.error)) {
       TEAM_SELECT = TEAM_P5;
       res = await run(TEAM_SELECT);
@@ -914,35 +924,78 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       }));
     },
 
-    async listRacks(teamId) {
+    async listRacks(teamId, day) {
+      // 2.5.0: racks are daily. rack_counts runs the day's roll first (yesterday's names carry over, empty).
+      const roll = await sb.rpc('rack_counts', { t: teamId, d: day });
+      if (roll.error && !isMissing(roll.error)) fail(roll.error);
       const [g, m] = await Promise.all([
-        sb.from('rack_groups').select('id,name,sort_order').eq('team_id', teamId).order('sort_order'),
+        sb.from('rack_groups').select('id,name,sort_order,max_size').eq('team_id', teamId).eq('day', day).order('sort_order'),
         sb.from('rack_group_members').select('group_id,user_id').eq('team_id', teamId),
       ]);
       if (isMissing(g.error) || isMissing(m.error)) return [];
       if (g.error) fail(g.error);
       if (m.error) fail(m.error);
       const members = m.data as { group_id: string; user_id: string }[];
-      return (g.data as { id: string; name: string; sort_order: number }[]).map((r) => ({
+      return (g.data as { id: string; name: string; sort_order: number; max_size: number | null }[]).map((r) => ({
         id: r.id,
         name: r.name,
         sortOrder: r.sort_order,
+        maxSize: r.max_size,
         userIds: members.filter((x) => x.group_id === r.id).map((x) => x.user_id),
       }));
     },
 
-    async saveRacks(teamId, racks) {
-      const { error } = await sb.rpc('save_racks', { t: teamId, racks: racks.map((r) => ({ name: r.name, users: r.userIds })) });
+    async saveRacks(teamId, racks, day) {
+      const { error } = await sb.rpc('save_racks', { t: teamId, d: day, racks: racks.map((r) => ({ name: r.name, size: r.size ?? null, users: r.userIds })) });
       if (error) fail(error);
+    },
+
+    async rackCounts(teamId, day) {
+      const { data, error } = await sb.rpc('rack_counts', { t: teamId, d: day });
+      if (isMissing(error)) return [];
+      if (error) fail(error);
+      return (data as { group_id: string; rack_name: string; sort_order: number; rack_size: number; members: number; names: string[] | null; mine: boolean }[]).map((r) => ({
+        groupId: r.group_id,
+        name: r.rack_name,
+        sortOrder: r.sort_order,
+        rackSize: r.rack_size,
+        members: r.members,
+        names: r.names ?? [],
+        mine: r.mine,
+      }));
+    },
+
+    async pickMyRack(teamId, groupId) {
+      const { error } = await sb.rpc('pick_my_rack', { t: teamId, group_id: groupId });
+      if (error) fail(error);
+    },
+
+    async setRackClocksPaused(teamId, day, paused) {
+      const stamp = new Date().toISOString();
+      if (paused) {
+        // One statement: every running rack clock of the day pauses at the same moment, or none does.
+        const { error } = await sb.from('rack_clocks').update({ paused_at: stamp, updated_at: stamp }).eq('team_id', teamId).eq('day', day).is('paused_at', null);
+        if (isMissing(error)) return;
+        if (error) fail(error);
+        return;
+      }
+      const { data, error } = await sb.from('rack_clocks').select('rack_order,rotate_at,paused_at').eq('team_id', teamId).eq('day', day).not('paused_at', 'is', null);
+      if (isMissing(error)) return;
+      if (error) fail(error);
+      await resumeRackClocks(data as RackClockRow[], Date.now(), async (r, patch) => {
+        // Matching paused_at means a second coach device can't shift the same clock twice.
+        const u = await sb.from('rack_clocks').update(patch).eq('team_id', teamId).eq('day', day).eq('rack_order', r.rack_order).eq('paused_at', r.paused_at);
+        if (u.error) fail(u.error);
+      });
     },
 
     async getStationRun(teamId, day) {
       const { data, error } = await sb.from('station_runs').select('*').eq('team_id', teamId).eq('day', day).maybeSingle();
       if (isMissing(error)) return null;
       if (error) fail(error);
-      const r = data as { team_id: string; day: string; session_id: string; round: number; rounds: number; station_sec: number; transition_sec: number; rotate_at: string; ended_at: string | null } | null;
+      const r = data as { team_id: string; day: string; session_id: string; round: number; rounds: number; station_sec: number; transition_sec: number; rotate_at: string; ended_at: string | null; paused_at?: string | null } | null;
       return r
-        ? { teamId: r.team_id, day: r.day, sessionId: r.session_id, round: r.round, rounds: r.rounds, stationSec: r.station_sec, transitionSec: r.transition_sec, rotateAt: r.rotate_at, endedAt: r.ended_at }
+        ? { teamId: r.team_id, day: r.day, sessionId: r.session_id, round: r.round, rounds: r.rounds, stationSec: r.station_sec, transitionSec: r.transition_sec, rotateAt: r.rotate_at, endedAt: r.ended_at, pausedAt: r.paused_at ?? null }
         : null;
     },
 
@@ -958,6 +1011,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
           transition_sec: run.transitionSec,
           rotate_at: run.rotateAt,
           ended_at: run.endedAt ?? null,
+          // 2.5.0 Pause; left out until migration 018 has run (pausedAt undefined).
+          ...(run.pausedAt !== undefined ? { paused_at: run.pausedAt } : {}),
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'team_id,day' },
@@ -977,15 +1032,15 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const { data, error } = await sb.rpc('my_rack_clock', { t: teamId, d: day });
       if (isMissing(error)) return null;
       if (error) fail(error);
-      const r = (data as { session_id: string; round: number; rounds: number; station_sec: number; rotate_at: string; ended_at: string | null }[])[0];
-      return r ? { teamId, day, sessionId: r.session_id, round: r.round, rounds: r.rounds, stationSec: r.station_sec, transitionSec: 0, rotateAt: r.rotate_at, endedAt: r.ended_at } : null;
+      const r = (data as { session_id: string; round: number; rounds: number; station_sec: number; rotate_at: string; ended_at: string | null; paused_at?: string | null }[])[0];
+      return r ? { teamId, day, sessionId: r.session_id, round: r.round, rounds: r.rounds, stationSec: r.station_sec, transitionSec: 0, rotateAt: r.rotate_at, endedAt: r.ended_at, pausedAt: r.paused_at ?? null } : null;
     },
 
     async listRackClocks(teamId, day) {
-      const { data, error } = await sb.from('rack_clocks').select('rack_order,session_id,round,rounds,station_sec,rotate_at,ended_at').eq('team_id', teamId).eq('day', day);
+      const { data, error } = await sb.from('rack_clocks').select('rack_order,session_id,round,rounds,station_sec,rotate_at,ended_at,paused_at').eq('team_id', teamId).eq('day', day);
       if (isMissing(error)) return [];
       if (error) fail(error);
-      return (data as { rack_order: number; session_id: string; round: number; rounds: number; station_sec: number; rotate_at: string; ended_at: string | null }[]).map((r) => ({
+      return (data as { rack_order: number; session_id: string; round: number; rounds: number; station_sec: number; rotate_at: string; ended_at: string | null; paused_at: string | null }[]).map((r) => ({
         teamId,
         day,
         rackOrder: r.rack_order,
@@ -996,6 +1051,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         transitionSec: 0,
         rotateAt: r.rotate_at,
         endedAt: r.ended_at,
+        pausedAt: r.paused_at,
       }));
     },
 
@@ -1022,8 +1078,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       if (error) fail(error);
     },
 
-    async myRack(teamId) {
-      const { data, error } = await sb.rpc('my_rack', { t: teamId });
+    async myRack(teamId, day) {
+      const { data, error } = await sb.rpc('my_rack', { t: teamId, d: day });
       if (isMissing(error)) return null;
       if (error) fail(error);
       const r = (data as { group_id: string; rack_name: string; partners: number; partner_names: string[] | null; others: number | null; my_index?: number | null }[])[0];

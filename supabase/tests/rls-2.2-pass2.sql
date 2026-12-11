@@ -63,15 +63,15 @@ select count(*) as v_on_test_board from board_tests(:'A', current_date) where us
 \echo == B1 only the coach reads board chips (expect 0 rows for an athlete)
 select pg_temp.u(:'J'); select count(*) as athlete_sees_chips from board_tests(:'A', current_date);
 \echo == R1 coach saves racks; an athlete cannot (expect 1 error); athlete reads own rack (count only)
-select pg_temp.u(:'CA'); select save_racks(:'A', jsonb_build_array(jsonb_build_object('name', 'Squat rack', 'users', jsonb_build_array(:'J', :'V', :'T')), jsonb_build_object('name', 'Platform 2', 'users', '[]'::jsonb)));
-select pg_temp.u(:'J'); select save_racks(:'A', '[]'::jsonb);
-select rack_name, partners, partner_names, others from my_rack(:'A');
+select pg_temp.u(:'CA'); select save_racks(:'A', jsonb_build_array(jsonb_build_object('name', 'Squat rack', 'users', jsonb_build_array(:'J', :'V', :'T')), jsonb_build_object('name', 'Platform 2', 'users', '[]'::jsonb)), current_date);
+select pg_temp.u(:'J'); select save_racks(:'A', '[]'::jsonb, current_date);
+select rack_name, partners, partner_names, others from my_rack(:'A', current_date);
 \echo == R2 athlete cannot insert rack membership directly (expect 1 error); one rack per athlete per team (expect 1 error)
 insert into rack_group_members (group_id, user_id, team_id) select id, :'J', :'A' from rack_groups where team_id = :'A' and name = 'Platform 2';
 reset role; insert into rack_group_members (group_id, user_id, team_id) select id, :'J', :'A' from rack_groups where team_id = :'A' and name = 'Platform 2'; set role authenticated;
 \echo == R3 coach B cannot see or change team A racks (expect 0 rows, 1 error)
 select pg_temp.u(:'CB'); select count(*) as coach_b_sees_a_racks from rack_groups where team_id = :'A';
-select save_racks(:'A', '[]'::jsonb);
+select save_racks(:'A', '[]'::jsonb, current_date);
 \echo == R4 leaving the team removes the athlete from the rack; the rack keeps its name
 select pg_temp.u(:'V'); delete from team_members where team_id = :'A' and user_id = auth.uid();
 reset role; select g.name, count(m.user_id) as members from rack_groups g left join rack_group_members m on m.group_id = g.id where g.team_id = :'A' group by g.name order by g.name; set role authenticated;

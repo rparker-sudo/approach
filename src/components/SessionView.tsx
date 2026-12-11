@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { effortText, isMaxEffort, MAX_EFFORT_EXPLAINER } from '../lib/presentation';
 import { Pressable } from 'react-native';
 import { CoachingNote, CooldownCard, SessionSummary } from './Coaching';
 import VersionLine, { DroppedLine, NotesLines } from './VersionLine';
@@ -53,8 +54,9 @@ export default function SessionView({ program, session, resolved, viewer }: { pr
             </Pressable>
             {viewer === 'athlete' ? <VersionLine exerciseId={e.exerciseId} teamExerciseId={e.teamExerciseId} teamId={program.teamId} /> : null}
             <Text style={{ fontSize: 16, fontWeight: '600' }}>
-              {e.sets} × {e.reps} <Text style={{ fontSize: 13, color: colors.muted }}>· {e.effort} · Rest {formatRest(e.restSecResolved)}</Text>
+              {e.sets} × {e.reps} <Text style={{ fontSize: 13, color: colors.muted }}>· {viewer === 'athlete' ? effortText(e.effort) : e.effort} · Rest {formatRest(e.restSecResolved)}</Text>
             </Text>
+            {viewer === 'athlete' && isMaxEffort(e.effort) ? <Body muted style={{ fontSize: 13 }}>{MAX_EFFORT_EXPLAINER}</Body> : null}
             {e.notes ? <CoachingNote notes={e.notes} variant={viewer} prefix={FLAGS.plannerV3 && resolved.summary ? null : viewer === 'coach' ? null : general ? 'Trainer' : 'Coach'} /> : null}
             <Body muted style={{ fontSize: 13 }}>{info.cue}</Body>
           </Card>

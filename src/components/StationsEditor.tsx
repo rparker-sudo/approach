@@ -26,6 +26,7 @@ import { showAlert } from '../lib/dialog';
 import RotationEditor from './RotationEditor';
 import { uid } from '../lib/util';
 import { Button, Card, Chip, ChipRow, colors, Field, H2, Label, Row, Stepper, Text } from './ui';
+import { dateKey, today } from '../lib/calendar';
 
 /**
  * F28: Format Standard · Stations for a school session on a team with rack groups. Part 1 (together): warm-up, tier P
@@ -39,7 +40,7 @@ export default function StationsEditor({ program, session, onChange }: { program
     let alive = true;
     if (!program.teamId) return;
     backend
-      .listRacks(program.teamId)
+      .listRacks(program.teamId, dateKey(today()))
       .then((r) => alive && setRacks(r.filter((x) => x.userIds.length).length || r.length))
       .catch(() => alive && setRacks(0));
     return () => {

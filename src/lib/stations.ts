@@ -1,8 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import { getExercise } from './exercises';
 import { blockRests, blocksOf, isLegHeavy, straightRests } from './groups';
 import { estimateMinutes, RestContext, tierOf } from './rest';
 import type { Equipment, ProgramExercise, Session, Station } from './types';
 import { uid } from './util';
+import { FLAGS } from './flags';
 
 /**
  * Rack-group station rotation (circuits-and-stations.md Part 2, spec 3.4). Pure functions; no React.
@@ -123,6 +125,8 @@ export type StationRun = {
   transitionSec: number;
   rotateAt: string; // end of the current round's station time
   endedAt?: string | null;
+  /** 2.5.0 Pause (migration 018): set while the coach has the clock paused; every countdown freezes at this time. */
+  pausedAt?: string | null;
 };
 
 /**
@@ -130,6 +134,8 @@ export type StationRun = {
  * After rotate_at: a transition, then the next round runs for stationSec; rounds advance on their own.
  */
 export function runState(run: StationRun, now: number): { round: number; phase: 'station' | 'transition' | 'done'; secondsLeft: number; rotateAt: number } {
+  // 2.5.0 Pause: while paused the clock reads as it did at the pause, so every countdown freezes and nothing drifts.
+  if (isPaused(run)) now = Math.min(now, new Date(run.pausedAt!).getTime());
   const t0 = new Date(run.rotateAt).getTime();
   if (run.endedAt) return { round: run.rounds, phase: 'done', secondsLeft: 0, rotateAt: t0 };
   if (now < t0) return { round: run.round, phase: 'station', secondsLeft: Math.ceil((t0 - now) / 1000), rotateAt: t0 };
@@ -144,4 +150,53 @@ export function runState(run: StationRun, now: number): { round: number; phase: 
   if (into < trans) return { round, phase: 'transition', secondsLeft: Math.ceil((trans - into) / 1000), rotateAt: t0 + k * cycle + cycle };
   const end = t0 + k * cycle + cycle;
   return { round, phase: 'station', secondsLeft: Math.ceil((end - now) / 1000), rotateAt: end };
+}
+
+/** 2.5.0 Pause (F65): true while the coach has the clock paused (ignored with the clockPause flag off). */
+export const isPaused = (run: StationRun | null | undefined): boolean => !!(FLAGS.clockPause && run?.pausedAt && !run.endedAt);
+
+/** Pause: store the time; the clock reads from it until Resume. */
+export const pauseRun = (run: StationRun, now: number): StationRun => (isPaused(run) ? run : { ...run, pausedAt: new Date(now).toISOString() });
+
+/** Resume: rotate_at moves forward by the paused time, so the same seconds are left. */
+export function resumeRun(run: StationRun, now: number): StationRun {
+  if (!run.pausedAt) return run;
+  const held = Math.max(0, now - new Date(run.pausedAt).getTime());
+  return { ...run, pausedAt: null, rotateAt: new Date(new Date(run.rotateAt).getTime() + held).toISOString() };
+}
+
+/** 2.5.0 F65c: 'paused', 'resumed' for 10 s after a resume, else null. `onChange` fires on each pause and resume. */
+export function usePauseState(paused: boolean, onChange?: (paused: boolean) => void): 'paused' | 'resumed' | null {
+  const [prev, setPrev] = useState(paused);
+  const [resumed, setResumed] = useState(false);
+  if (prev !== paused) {
+    setPrev(paused);
+    setResumed(!paused);
+  }
+  useEffect(() => {
+    if (!resumed) return;
+    const t = setTimeout(() => setResumed(false), 10000);
+    return () => clearTimeout(t);
+  }, [resumed]);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) return void (first.current = false);
+    onChange?.(paused);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
+  return paused ? 'paused' : resumed ? 'resumed' : null;
+}
+
+export type RackClockRow = { rack_order: number; rotate_at: string; paused_at: string };
+/**
+ * 2.5.0 Pause: resume each paused rack clock, moving its rotate time on by its own paused time. Tries every row, then
+ * throws if any failed, so the caller keeps the room clock paused; calling again resumes only the rows still paused.
+ */
+export async function resumeRackClocks(rows: RackClockRow[], now: number, write: (r: RackClockRow, patch: Record<string, string | null>) => Promise<void>) {
+  const stamp = new Date(now).toISOString();
+  const results = await Promise.allSettled(
+    rows.map((r) => write(r, { paused_at: null, updated_at: stamp, rotate_at: new Date(new Date(r.rotate_at).getTime() + Math.max(0, now - new Date(r.paused_at).getTime())).toISOString() })),
+  );
+  const failed = results.filter((x) => x.status === 'rejected').length;
+  if (failed) throw new Error('Try again.'); // the caller shows the approved clock error
 }

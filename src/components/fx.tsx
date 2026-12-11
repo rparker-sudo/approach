@@ -112,10 +112,12 @@ export function Beam({ day, play: can = true, children, style }: { day: string; 
       alive = false;
     };
   }, [day, can]);
+  if (!play) return <View style={style}>{children}</View>;
+  // The sweep sits behind the card; the card's solid fill covers all but a 1.5 px rim (margin cancels the padding).
   return (
-    <View style={style}>
+    <View style={[style, { margin: -1.5, padding: 1.5 }]}>
+      <BeamSweep />
       {children}
-      {play ? <BeamSweep /> : null}
     </View>
   );
 }
@@ -127,13 +129,12 @@ function BeamSweep() {
   }, [reduced, k]);
   const a = useAnimatedStyle(() => ({ opacity: k.value <= 0 || k.value >= 2 ? 0 : k.value < 1 ? 0.9 : 2 - k.value, transform: [{ rotate: `${k.value * 360}deg` }] }));
   if (reduced) return null;
-  // A bright edge that travels once round the card: a thin highlight on a rotating overlay, clipped to the border.
+  // A bright edge that travels once round the card: a rotating highlight behind the card, seen only in the rim.
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 16, overflow: 'hidden' }}>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 17.5, overflow: 'hidden' }}>
       <Animated.View style={[{ position: 'absolute', top: '-50%', left: '-50%', width: '200%', height: '200%' }, a]}>
-        <View style={{ position: 'absolute', top: 0, left: '49.5%', width: '1%', height: '50%', backgroundColor: colors.ink, opacity: 0.5 }} />
+        <View style={{ position: 'absolute', top: 0, left: '45%', width: '10%', height: '50%', backgroundColor: colors.ink, opacity: 0.5 }} />
       </Animated.View>
-      <View style={{ position: 'absolute', top: 1.5, left: 1.5, right: 1.5, bottom: 1.5, borderRadius: 15, backgroundColor: 'transparent' }} />
     </View>
   );
 }

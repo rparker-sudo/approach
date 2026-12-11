@@ -31,6 +31,13 @@ const err = async (p: Promise<unknown>) => { try { await p; return ''; } catch (
   await as('a3'); ok((await err(b.pickMyRack('t', c[0].groupId))) === 'Your coach will place you.', 'C5 no pick without recorded consent');
   await as('c1'); await b.saveStationRun({ teamId: 't', day, sessionId: 's', round: 0, rounds: 2, stationSec: 60, transitionSec: 0, rotateAt: new Date().toISOString(), endedAt: null });
   await as('a0'); ok((await err(b.pickMyRack('t', c[1].groupId))) === 'Racks are set for today.', 'A1 picking closes at Start');
+  // Audit fix (Ryan, Dec 10): an athlete's phone a day ahead copies names but never wipes today; the coach's call deletes.
+  const tmr = new Date(Date.now() + 864e5); const tday = `${tmr.getFullYear()}-${String(tmr.getMonth()+1).padStart(2,'0')}-${String(tmr.getDate()).padStart(2,'0')}`;
+  await as('a1'); const before = (await b.rackCounts('t', day)).map((x) => x.members).join();
+  await b.rackCounts('t', tday);
+  ok((await b.rackCounts('t', day)).map((x) => x.members).join() === before, "an athlete's call with tomorrow's date leaves today's racks and picks");
+  await as('c1'); await b.rackCounts('t', tday);
+  ok((await b.listRacks('t', day)).length === 0, "the coach's call with a new day deletes past days");
   let wakes = 0;
   const stop = b.subscribeBoard('t', () => wakes++, () => {});
   await as('c1'); await b.listRacks('t', day); await b.rackCounts('t', day);

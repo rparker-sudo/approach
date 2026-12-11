@@ -2542,8 +2542,11 @@ begin
         where g.team_id = t and g.day is not distinct from last_day;
     end if;
   end if;
-  -- Past days (and racks saved before 2.5.0) go, with their members.
-  delete from rack_groups g where g.team_id = t and (g.day is null or g.day < d);
+  -- Past days (and racks saved before 2.5.0) go, with their members, on the coach's calls only (Ryan, Dec 10): the server
+  -- can't tell a team's local day from a phone with the wrong date, and an athlete's "tomorrow" must not wipe today.
+  if public.is_team_coach(t) then
+    delete from rack_groups g where g.team_id = t and (g.day is null or g.day < d);
+  end if;
   return query
     select g.id, g.name, g.sort_order,
       coalesce(g.max_size, case when public.supervised(t, d) then 3 else coalesce(tm.rack_size, 4) end)::smallint,

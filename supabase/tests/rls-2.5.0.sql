@@ -45,7 +45,13 @@ insert into rack_group_members (group_id, user_id, team_id) values ('cccccccc-00
 set role authenticated;
 \echo   (expect 2 rows today: Squat size 2, Bench size 4 (team default), 0 members each)
 select pg_temp.u(:'V'); select rack_name, sort_order, rack_size, members, mine from rack_counts(:'A', current_date);
-\echo   (expect 0: yesterdays and the pre-2.5.0 racks and their members are gone)
+\echo   (expect 3 and 1: an athletes call copies names but never deletes past days)
+reset role;
+select count(*) as past_groups from rack_groups where team_id = :'A' and (day is null or day < current_date);
+select count(*) as past_members from rack_group_members m join rack_groups g on g.id = m.group_id where g.team_id = :'A' and g.day < current_date;
+set role authenticated;
+select pg_temp.u(:'CA'); select count(*) as coach_sees from rack_counts(:'A', current_date);
+\echo   (expect 0: the coachs call deletes yesterdays and the pre-2.5.0 racks and their members)
 reset role;
 select count(*) as past_groups from rack_groups where team_id = :'A' and (day is null or day < current_date);
 select count(*) as past_members from rack_group_members m join rack_groups g on g.id = m.group_id where g.team_id = :'A' and g.day < current_date;
@@ -57,6 +63,10 @@ select pg_temp.u(:'V'); select pick_my_rack(:'A', (select group_id from rack_cou
 select pg_temp.u(:'S'); select pick_my_rack(:'A', (select group_id from rack_counts(:'A', current_date) where rack_name = 'Squat'));
 \echo   (expect Squat 2 members, Jordan sees mine t)
 select pg_temp.u(:'J'); select rack_name, members, mine from rack_counts(:'A', current_date) order by sort_order;
+
+\echo == C1b an athlete phone a day ahead never wipes today (expect Squat 2 members, Bench 0)
+select pg_temp.u(:'S'); select count(*) >= 0 as ok from rack_counts(:'A', current_date + 1);
+select pg_temp.u(:'J'); select rack_name, members from rack_counts(:'A', current_date) order by sort_order;
 
 \echo == C3 change: picking another rack moves the athlete (expect Jordan on Bench, Squat 1)
 select pg_temp.u(:'J'); select pick_my_rack(:'A', (select group_id from rack_counts(:'A', current_date) where rack_name = 'Bench'));

@@ -309,7 +309,7 @@ function checkDay(day: string) {
  * over, empty; past days (and racks saved before 2.5.0) go with their members.
  */
 /** Returns whether anything changed, so readers save (and wake board listeners) only then; saving on every read looped the board. */
-function rollRacks(db: DB, teamId: string, day: string): boolean {
+function rollRacks(db: DB, teamId: string, day: string, coach: boolean): boolean {
   const all = db.racks ?? [];
   const before = all.length;
   let added = 0;
@@ -322,7 +322,8 @@ function rollRacks(db: DB, teamId: string, day: string): boolean {
       added = src.length;
     }
   }
-  db.racks = all.filter((r) => !(r.teamId === teamId && (!r.day || r.day < day)));
+  // Only the coach's calls delete past days (migration 018; an athlete's wrong date must not wipe today).
+  db.racks = coach ? all.filter((r) => !(r.teamId === teamId && (!r.day || r.day < day))) : all;
   return added > 0 || db.racks.length !== before + added;
 }
 
@@ -912,7 +913,7 @@ export const localBackend: Backend = {
     const db = await load();
     const viewer = db.sessionUserId;
     checkDay(day);
-    if (rollRacks(db, teamId, day)) await save(db);
+    if (rollRacks(db, teamId, day, isCoach(db, teamId, viewer))) await save(db);
     const racks = (db.racks ?? []).filter((r) => r.teamId === teamId && r.day === day).sort((a, b) => a.sortOrder - b.sortOrder);
     const strip = ({ teamId: _t, day: _d, ...r }: Rack & { teamId: string; day?: string }) => ({ ...r, maxSize: r.maxSize ?? null });
     if (isCoach(db, teamId, viewer)) return racks.map(strip);
@@ -923,7 +924,7 @@ export const localBackend: Backend = {
     const { db, user } = await me();
     coachOf(db, teamId, user.id);
     checkDay(day);
-    rollRacks(db, teamId, day);
+    rollRacks(db, teamId, day, true);
     const current = new Set(db.members.filter((m) => m.teamId === teamId).map((m) => m.userId));
     const placed = new Set<string>();
     const next = racks.map((r, i) => ({
@@ -945,7 +946,7 @@ export const localBackend: Backend = {
     const { db, user } = await me();
     if (!isCoach(db, teamId, user.id) && !db.members.some((m) => m.teamId === teamId && m.userId === user.id)) throw new BackendError('Not on this team.');
     checkDay(day);
-    if (rollRacks(db, teamId, day)) await save(db);
+    if (rollRacks(db, teamId, day, isCoach(db, teamId, user.id))) await save(db);
     return (db.racks ?? [])
       .filter((r) => r.teamId === teamId && r.day === day)
       .sort((a, b) => a.sortOrder - b.sortOrder)

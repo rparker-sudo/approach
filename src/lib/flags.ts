@@ -11,6 +11,12 @@
  *  - coachTools243 (2.4.3, founder request 12/1): the board fits every rack on screen and shows a clock, progress, warm-up and
  *    cooldown; "Reset workout" on the Team screen; "View workout" for today from coach home; drag-and-drop racks with Undo.
  *    Off = 2.4.2 behaviour.
+ * 2.5.0 (docs/specs/v2.5.0.md §Flags; Ryan Dec 9–10). Kill switch = flag flip plus redeploy.
+ *  - clockPause: Part A, Pause for the room clock. Off = no Pause, Resume or "Paused"; `paused_at` is ignored.
+ *  - rackAssign: Part B, easier rack assignment (search, No rack, tap to place, Rack size). Off = the 2.4.4 racks screen.
+ *  - rackPick: Part C pick card on athlete Today. Off = no pick card.
+ *  - uiRedesign250: Part D redesign and Part E training display. Off = the 2.4.4 look (the contrast tokens stay). Removed in
+ *    2.5.1 with the old styles.
  */
 export const FLAGS = {
   catalogV3: true,
@@ -18,4 +24,8 @@ export const FLAGS = {
   generatorV3: true,
   plannerV3: true,
   coachTools243: true,
+  clockPause: true,
+  rackAssign: true,
+  rackPick: true,
+  uiRedesign250: true,
 };

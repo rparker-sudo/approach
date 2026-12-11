@@ -74,7 +74,8 @@ type DB = {
     levelSetAt?: string | null;
   }[];
   /** v2.2 pass 2: rack groups (D-026). */
-  racks?: (Rack & { teamId: string })[];
+  /** 2.5.0: racks are daily (`day`); racks saved before 2.5.0 have none. */
+  racks?: (Rack & { teamId: string; day?: string })[];
   /** v2.2 pass 3: shared station timers. */
   stationRuns?: StationRun[];
   /** 2.4.3 rack clocks (demo): one per team, day and rack position. */
@@ -291,9 +292,45 @@ function programVisible(db: DB, viewerId: string | null, p: TeamProgram) {
   return p.groupKey === 'all' || (!!m.groupId && p.groupKey === m.groupId) || clientOf(p.groupKey) === viewerId;
 }
 
-/** 2.4.3: the athlete's rack position (sort order) on a team, as the server's my_rack_order. */
+/** Local YYYY-MM-DD (same as calendar dateKey; kept here so the demo backend has no app imports). */
+function localDay(offset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** 2.5.0, as migration 018: the day must be within a day of today. */
+function checkDay(day: string) {
+  if (day < localDay(-1) || day > localDay(1)) throw new BackendError('That day is out of range.');
+}
+
+/**
+ * 2.5.0, as rack_counts(): the day's first rack call. If the day has no racks, the last day's names and sizes carry
+ * over, empty; past days (and racks saved before 2.5.0) go with their members.
+ */
+function rollRacks(db: DB, teamId: string, day: string) {
+  const all = db.racks ?? [];
+  if (!all.some((r) => r.teamId === teamId && r.day === day)) {
+    const past = all.filter((r) => r.teamId === teamId && (!r.day || r.day < day));
+    const last = past.map((r) => r.day ?? '').sort().pop();
+    if (last !== undefined) {
+      const src = past.filter((r) => (r.day ?? '') === last);
+      all.push(...src.map((r) => ({ id: uid(), teamId, name: r.name, sortOrder: r.sortOrder, maxSize: r.maxSize ?? null, day, userIds: [] })));
+    }
+  }
+  db.racks = all.filter((r) => !(r.teamId === teamId && (!r.day || r.day < day)));
+}
+
+/** 2.5.0 Rack size: the rack's own, else 3 on a load-test day, else the team default, else 4. */
+function rackSizeOf(db: DB, teamId: string, day: string, r: { maxSize?: number | null }): number {
+  if (r.maxSize != null) return r.maxSize;
+  if (db.testSessions.some((x) => x.teamId === teamId && x.day === day && (x.battery === 'full' || x.battery === 'mid'))) return 3;
+  return db.teams.find((t) => t.id === teamId)?.settings.rackSize ?? 4;
+}
+
+/** 2.4.3: the athlete's rack position (sort order) on a team, as the server's my_rack_order (2.5.0: today's racks only). */
 function rackOrderOf(db: DB, teamId: string, userId: string): number | null {
-  const racks = (db.racks ?? []).filter((r) => r.teamId === teamId).sort((a, b) => a.sortOrder - b.sortOrder);
+  const racks = (db.racks ?? []).filter((r) => r.teamId === teamId && !!r.day && r.day >= localDay(-1) && r.day <= localDay(1)).sort((a, b) => a.sortOrder - b.sortOrder);
   const r = racks.find((x) => x.userIds.includes(userId));
   return r ? r.sortOrder : null;
 }
@@ -866,28 +903,87 @@ export const localBackend: Backend = {
       });
   },
 
-  async listRacks(teamId) {
+  async listRacks(teamId, day) {
     const db = await load();
     const viewer = db.sessionUserId;
-    const racks = (db.racks ?? []).filter((r) => r.teamId === teamId).sort((a, b) => a.sortOrder - b.sortOrder);
-    if (isCoach(db, teamId, viewer)) return racks.map(({ teamId: _t, ...r }) => r);
-    return racks.map(({ teamId: _t, ...r }) => ({ ...r, userIds: r.userIds.filter((u) => u === viewer) }));
+    checkDay(day);
+    rollRacks(db, teamId, day);
+    await save(db);
+    const racks = (db.racks ?? []).filter((r) => r.teamId === teamId && r.day === day).sort((a, b) => a.sortOrder - b.sortOrder);
+    const strip = ({ teamId: _t, day: _d, ...r }: Rack & { teamId: string; day?: string }) => ({ ...r, maxSize: r.maxSize ?? null });
+    if (isCoach(db, teamId, viewer)) return racks.map(strip);
+    return racks.map((r) => ({ ...strip(r), userIds: r.userIds.filter((u) => u === viewer) }));
   },
 
-  async saveRacks(teamId, racks) {
+  async saveRacks(teamId, racks, day) {
     const { db, user } = await me();
     coachOf(db, teamId, user.id);
+    checkDay(day);
+    rollRacks(db, teamId, day);
     const current = new Set(db.members.filter((m) => m.teamId === teamId).map((m) => m.userId));
     const placed = new Set<string>();
     const next = racks.map((r, i) => ({
       id: uid(),
       teamId,
+      day,
       name: (r.name.trim() || `Rack ${i + 1}`).slice(0, 20),
       sortOrder: i,
+      // Rack size never limits the coach; 1–6 or none.
+      maxSize: r.size != null && r.size >= 1 && r.size <= 6 ? r.size : null,
       // At most one rack per athlete per team; only current members.
       userIds: r.userIds.filter((u) => current.has(u) && !placed.has(u) && (placed.add(u), true)),
     }));
-    db.racks = [...(db.racks ?? []).filter((r) => r.teamId !== teamId), ...next];
+    db.racks = [...(db.racks ?? []).filter((r) => !(r.teamId === teamId && r.day === day)), ...next];
+    await save(db);
+  },
+
+  async rackCounts(teamId, day) {
+    const { db, user } = await me();
+    if (!isCoach(db, teamId, user.id) && !db.members.some((m) => m.teamId === teamId && m.userId === user.id)) throw new BackendError('Not on this team.');
+    checkDay(day);
+    rollRacks(db, teamId, day);
+    await save(db);
+    return (db.racks ?? [])
+      .filter((r) => r.teamId === teamId && r.day === day)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((r) => {
+        const people = r.userIds.map((u) => db.users.find((x) => x.id === u)).sort((a, b) => (a?.name ?? '').localeCompare(b?.name ?? ''));
+        return {
+          groupId: r.id,
+          name: r.name,
+          sortOrder: r.sortOrder,
+          rackSize: rackSizeOf(db, teamId, day, r),
+          members: r.userIds.length,
+          // Board-name rules: consented and not hidden shows the board name; anyone else "Athlete". Never the unplaced.
+          names: people.map((p) => (p && onBoards(db, teamId, p.id) ? boardName(p.name, p.boardNameMode ?? 'short') ?? 'Athlete' : 'Athlete')),
+          mine: r.userIds.includes(user.id),
+        };
+      });
+  },
+
+  async pickMyRack(teamId, groupId) {
+    const { db, user } = await me();
+    if (!db.members.some((m) => m.teamId === teamId && m.userId === user.id)) throw new BackendError('Not on this team.');
+    if (!canLog(permsOf(db, teamId, user.id))) throw new BackendError('Your coach will place you.');
+    const g = (db.racks ?? []).find((r) => r.id === groupId && r.teamId === teamId);
+    if (!g || !g.day) throw new BackendError('That rack is gone. Pick another.');
+    checkDay(g.day);
+    if ((db.stationRuns ?? []).some((r) => r.teamId === teamId && r.day === g.day)) throw new BackendError('Racks are set for today.');
+    if (g.userIds.filter((u) => u !== user.id).length >= rackSizeOf(db, teamId, g.day, g)) throw new BackendError('Rack full.');
+    db.racks = (db.racks ?? []).map((r) => (r.teamId === teamId ? { ...r, userIds: r.id === g.id ? [...r.userIds.filter((u) => u !== user.id), user.id] : r.userIds.filter((u) => u !== user.id) } : r));
+    await save(db);
+  },
+
+  async setRackClocksPaused(teamId, day, paused) {
+    const { db, user } = await me();
+    coachOf(db, teamId, user.id);
+    const now = Date.now();
+    db.rackClocks = (db.rackClocks ?? []).map((c) => {
+      if (c.teamId !== teamId || c.day !== day) return c;
+      if (paused) return c.pausedAt ? c : { ...c, pausedAt: new Date(now).toISOString() };
+      if (!c.pausedAt) return c;
+      return { ...c, pausedAt: null, rotateAt: new Date(new Date(c.rotateAt).getTime() + Math.max(0, now - new Date(c.pausedAt).getTime())).toISOString() };
+    });
     await save(db);
   },
 
@@ -934,9 +1030,11 @@ export const localBackend: Backend = {
     const k = rackOrderOf(db, run.teamId, user.id);
     if (k == null) throw new BackendError('You are not on a rack.');
     const list = db.rackClocks ?? [];
-    const has = list.some((r) => r.teamId === run.teamId && r.day === run.day && r.rackOrder === k);
-    if (has && onlyIfAbsent) return;
-    db.rackClocks = [...list.filter((r) => !(r.teamId === run.teamId && r.day === run.day && r.rackOrder === k)), { ...run, rackOrder: k }];
+    const cur = list.find((r) => r.teamId === run.teamId && r.day === run.day && r.rackOrder === k);
+    if (cur && onlyIfAbsent) return;
+    // 2.5.0: an athlete's phone can't move or unpause a paused rack clock (as migration 018).
+    if (cur?.pausedAt) return;
+    db.rackClocks = [...list.filter((r) => !(r.teamId === run.teamId && r.day === run.day && r.rackOrder === k)), { ...run, pausedAt: null, rackOrder: k }];
     await save(db);
   },
 
@@ -947,9 +1045,9 @@ export const localBackend: Backend = {
     await save(db);
   },
 
-  async myRack(teamId) {
+  async myRack(teamId, day) {
     const { db, user } = await me();
-    const r = (db.racks ?? []).find((x) => x.teamId === teamId && x.userIds.includes(user.id));
+    const r = (db.racks ?? []).find((x) => x.teamId === teamId && x.day === day && x.userIds.includes(user.id));
     if (!r) return null;
     // Partner names stay off until Legal confirms box 4 covers them (B5): count only, same as the server flag.
     // 2.4.0: order in the rack group by user id (same as migration 012's my_index).

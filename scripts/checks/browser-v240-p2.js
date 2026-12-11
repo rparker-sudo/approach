@@ -93,7 +93,7 @@ const fs = require('fs');
   await joinAthlete('Jordan Miles', 'jordan@test.org');
   await setDemo((dd) => {
     for (const m of dd.members.filter(x => x.teamId === team.id)) m.perms = { ...(m.perms || {}), participation: true, boards: true, logging: true };
-    dd.racks = [{ id: 'rk1', teamId: team.id, name: 'Rack 1', sortOrder: 0, userIds: dd.members.filter(x => x.teamId === team.id).map(x => x.userId) }];
+    /* 2.5.0 test edit (Ryan, Dec 10): racks are daily, so the seeded rack is today's */ const nd = new Date(); dd.racks = [{ id: 'rk1', teamId: team.id, name: 'Rack 1', sortOrder: 0, day: `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, '0')}-${String(nd.getDate()).padStart(2, '0')}`, userIds: dd.members.filter(x => x.teamId === team.id).map(x => x.userId) }];
   });
   await coachIn();
   let a = await app(); let prog = a.programs.find(x => x.teamId === team.id);

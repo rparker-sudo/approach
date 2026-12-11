@@ -255,7 +255,7 @@ const fs = require('fs');
   t = await body(); check(/Warm-up done ✓/.test(t), 'all three parts done → "Warm-up done ✓"');
   const ramp = p.getByRole('checkbox', { name: /^Ramp-up .* done$/ }).first();
   if (await ramp.count()) { await ramp.click(); await p.waitForTimeout(400); t = await body(); check(/Rest/.test(t), 'a ramp-up Done starts the rest timer'); }
-  await p.getByRole('checkbox', { name: 'Set 1 done' }).first().click(); await p.waitForTimeout(300);
+  await p.getByRole('checkbox', { name: /^Set 1(,)? (not )?done$/ }).first().click(); /* 2.5.0 test edit (Ryan, Dec 10): the approved label is "Set 1, not done" */ await p.waitForTimeout(300);
   await click('Finish workout'); await p.waitForTimeout(1500);
   a = await app(); const lg = a.logs[a.logs.length - 1];
   const withWarm = lg.entries.find(e => e.warmupSets);

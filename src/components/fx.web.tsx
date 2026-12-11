@@ -91,7 +91,7 @@ export function RestRing({ fraction, size = 72, children }: { fraction: number; 
 }
 
 /** E7: the check fades and grows in over 160 ms. */
-export function CheckIn({ done, children }: { done: boolean; children: ReactNode }) {
+export function CheckDraw({ done, children }: { done: boolean; children: ReactNode }) {
   if (!done) return null;
   if (!on || reducedMotion()) return <>{children}</>;
   return (

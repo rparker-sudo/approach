@@ -158,7 +158,7 @@ export function RestRing({ fraction, size = 72, children }: { fraction: number; 
 }
 
 /** E7 set-complete check: draws in 160 ms while the chip fills (instant under reduced motion). */
-export function CheckIn({ done, children }: { done: boolean; children: ReactNode }) {
+export function CheckDraw({ done, children }: { done: boolean; children: ReactNode }) {
   if (!on) return <>{done ? children : null}</>;
   return <CheckAnimated done={done}>{children}</CheckAnimated>;
 }

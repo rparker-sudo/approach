@@ -4,7 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CheckIn, RestRing, Ticker } from '../components/fx';
+import { CheckDraw, RestRing, Ticker } from '../components/fx';
 import { effortText, isMaxEffort, MAX_EFFORT_EXPLAINER } from '../lib/presentation';
 import { Body, BRAND, Button, Card, Chip, ChipRow, colors, display, Icon, Label, Note, Pill, Row, Text, TextInput } from '../components/ui';
 import { dateKey, today } from '../lib/calendar';
@@ -884,9 +884,9 @@ function ExerciseCard({
                   style={{ width: big ? 72 : 56, height: 56, borderRadius: BRAND.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.achievement : 'transparent', borderWidth: on ? 0 : 2, borderColor: colors.controlLine }}
                 >
                   {on ? (
-                    <CheckIn done>
+                    <CheckDraw done>
                       <Icon name="checkmark" size={18} color={colors.bg} />
-                    </CheckIn>
+                    </CheckDraw>
                   ) : big ? <Text style={{ fontWeight: '600' }}>Done</Text> : null}
                 </Pressable>
               </Row>
@@ -940,9 +940,9 @@ function ExerciseCard({
             }}
           >
             {s.done ? (
-              <CheckIn done>
+              <CheckDraw done>
                 <Icon name="checkmark" size={18} color={colors.bg} />
-              </CheckIn>
+              </CheckDraw>
             ) : big ? (
               <Text style={{ fontWeight: '600' }}>Done</Text>
             ) : null}

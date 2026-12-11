@@ -5,7 +5,7 @@
 --   1 station_runs.paused_at   2 rack_clocks.paused_at   3 rack_groups.day   4 rack_groups.max_size
 --   5 teams.rack_size          6 pick_my_rack(t, group_id)   7 rack_counts(t, d)   8 day-aware save_racks, my_rack
 -- Nothing about Who's here is stored. A pick never marks attendance. Past-day rack membership (picks and the
--- coach's placements) is never shown and is deleted on the team's next rack call (Ryan, Dec 10: no scheduled job).
+-- coach's placements) is never shown and is deleted on the coach's next rack call (Ryan, Dec 10: no scheduled job).
 begin;
 
 -- ---------- 1, 2: Pause ----------

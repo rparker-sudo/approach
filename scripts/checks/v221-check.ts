@@ -37,7 +37,8 @@ const st = tokens.color.status as unknown as Record<string, { dark: string; ligh
 const et = st.errorText as { dark: string; light: string };
 const wt = st.warningText as { dark: string; light: string };
 ok(et.light === '#C42B30' && wt.light === '#8A5A00', 'light errorText #C42B30, warningText #8A5A00 (tokens)');
-ok(et.dark === st.error && wt.dark === st.warning, 'dark errorText/warningText = existing error/warning');
+// 2.5.0 D1 (Ryan, Dec 10): dark errorText moved to #FF6B6B for contrast (4.31:1 on Graphite before); warningText unchanged.
+ok(et.dark === '#FF6B6B' && wt.dark === st.warning, 'dark errorText #FF6B6B (2.5.0 D1); warningText = existing warning');
 for (const bg of [tokens.color.light.background, tokens.color.light.surface, tokens.color.light.surfaceRaised]) {
   ok(contrast(et.light, bg) >= 4.5, `light errorText on ${bg}: ${contrast(et.light, bg).toFixed(2)}:1`);
   ok(contrast(wt.light, bg) >= 4.5, `light warningText on ${bg}: ${contrast(wt.light, bg).toFixed(2)}:1`);

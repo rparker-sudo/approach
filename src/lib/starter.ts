@@ -63,8 +63,33 @@ export function cardioRow(goal: Goal, equipment: Equipment[]): ProgramExercise {
   return { exerciseId: ex.id, sets: 1, reps: `${rx.minutes} min`, effort: rx.intensity === 'easy' ? 'Easy' : 'Moderate', cardio: rx };
 }
 
+/** S2 (adult-goals.md v1.1) major groups: upper push, upper pull, lower. */
+export const MUSCLE_GROUP: Partial<Record<Pattern, 'push' | 'pull' | 'lower'>> = {
+  'h-push': 'push', 'v-push': 'push', 'h-pull': 'pull', 'v-pull': 'pull', squat: 'lower', hinge: 'lower', 'single-leg': 'lower', 'knee-flex': 'lower',
+};
+const patternOf = (id: string) => GENERAL_POOL.find((e) => e.id === id)?.pattern;
+export function weeklySets(sessions: Session[]): Record<'push' | 'pull' | 'lower', number> {
+  const out = { push: 0, pull: 0, lower: 0 };
+  for (const x of sessions) for (const pe of x.exercises) {
+    const g = MUSCLE_GROUP[patternOf(pe.exerciseId)!];
+    if (g) out[g] += pe.sets;
+  }
+  return out;
+}
+/** S2: a Muscle suggestion aims for at least 10 weekly sets per major group; adds a set at a time to that group's rows (5 at most). */
+function topUpMuscle(sessions: Session[]): Session[] {
+  for (const g of ['push', 'pull', 'lower'] as const) {
+    const rows = sessions.flatMap((x) => x.exercises).filter((pe) => MUSCLE_GROUP[patternOf(pe.exerciseId)!] === g);
+    for (let k = 0; weeklySets(sessions)[g] < 10 && rows.some((r) => r.sets < 5); k++) {
+      const r = rows[k % rows.length];
+      if (r.sets < 5) r.sets += 1;
+    }
+  }
+  return sessions;
+}
+
 export function starterSessions(goal: Goal, n: number, equipment: Equipment[]): Session[] {
-  return split(goal, n).map((t) => {
+  const out = split(goal, n).map((t) => {
     const used = new Set<string>();
     const exercises: ProgramExercise[] = [];
     const slots = goal === 'muscle' && t.focus === 'Full body' ? [...t.slots, { pattern: 'shoulder-iso' as Pattern, role: 'accessory' as SlotRole }] : t.slots;
@@ -79,6 +104,7 @@ export function starterSessions(goal: Goal, n: number, equipment: Equipment[]): 
     // 2.4.0: goal defaults applied by Approach (§0.1); the warm-up is generated (W1–W3 replaced, warmups.md §5).
     return { id: uid(), name: t.name, focus: t.focus, exercises, source: 'approach' as const };
   });
+  return goal === 'muscle' ? topUpMuscle(out) : out;
 }
 
 export function newGeneralProgram(opts: { id: string; teamId: string; teamName: string; groupKey: string; goal: Goal; weeks: number; perWeek: number; name: string; equipment: Equipment[]; author?: string }): Program {

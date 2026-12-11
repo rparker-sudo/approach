@@ -1,4 +1,7 @@
 // 2.5.0 logic checks (docs/specs/v2.5.0.md acceptance criteria). Grows with each part.
+import { adultWave, defaultWeeks } from '../../src/lib/general';
+import { starterSessions, weeklySets } from '../../src/lib/starter';
+import { layoutSize, styleInfo, suggestStyle } from '../../src/lib/room';
 import { effortText, MAX_EFFORT_EXPLAINER, spellTempo } from '../../src/lib/presentation';
 import { FLAGS } from '../../src/lib/flags';
 import { isPaused, pauseRun, resumeRun, runState, type StationRun } from '../../src/lib/stations';
@@ -112,6 +115,20 @@ const wk = read('src/app/workout.tsx');
 ok(/Set \$\{si \+ 1\} of \$\{entry\.sets\.length\} · \$\{pe\.reps\} reps/.test(wk) && !/rpe:/i.test(wk.match(/type LoggedSet[^}]*}/)?.[0] ?? ''), 'E P5: target in each set row; no per-set RPE');
 ok(/info\.howTo\.cues\[0\]/.test(wk), 'E P4: catalog cue when the row has no intent cue');
 ok(!/presentation/.test(boardSrc), 'E: nothing from Part E on the board');
+
+// ---- Part F: S1, S2, planner 3–4 per rack for minors ----
+const gf = defaultWeeks('general', 12).map((w) => w.rpe);
+ok(gf.slice(0, 4).every((r) => r >= 6 && r <= 7) && gf.slice(4).filter((_, k) => (k + 5) % 4 !== 0).every((r) => r >= 7 && r <= 8) && gf.every((r) => r <= 8), `F S1: General fitness weeks 1–4 at 6–7, 7–8 from week 5, never above 8 (${gf.join(',')})`);
+ok(adultWave('general', 1, 5).rpe === 7 && adultWave('general', 3, 7).rpe === 8 && adultWave('general', 1, 1).rpe === 6, 'F S1: wave by program week');
+const eqAll = ['barbell', 'rack', 'bench', 'dumbbells', 'cable', 'pullup-bar', 'machines', 'bands', 'kettlebells'] as never;
+ok(starterSessions('muscle', 3, eqAll)[0].focus === 'Full body', 'F S2: a 3-day Muscle plan starts with Full body');
+for (const n of [2, 3, 4, 5]) {
+  const w = weeklySets(starterSessions('muscle', n, eqAll));
+  ok(w.push >= 10 && w.pull >= 10 && w.lower >= 10, `F S2: Muscle ${n}-day weekly sets push ${w.push}, pull ${w.pull}, lower ${w.lower} (each ≥ 10)`);
+}
+ok(layoutSize(5, true) === 4 && layoutSize(6, true) === 4 && layoutSize(5, false) === 5 && layoutSize(4, true) === 4 && layoutSize(3, true) === 3, 'F planner: groups of 3–4 with a minor; 5 stays for adult-only teams');
+ok(suggestStyle(4, 20, 60).style === 'rack_rotation', 'F planner: 5 per rack still suggests Rack rotation');
+ok(styleInfo('rack_rotation', 4, 0, 5, true).some((l) => / of 4 \(balanced mix\)/.test(l)), 'F planner: Build line says racks of 4 with a minor');
 
 if (f) {
   console.log(`${f} FAIL`);

@@ -188,10 +188,16 @@ export const BACK_AFTER_BREAK_CARDIO: CardioRx = { minutes: 10, intensity: 'easy
 /** The goal's lower and upper RPE on main/secondary (for the wave). */
 const GOAL_RPE: Record<Exclude<Goal, 'back_after_break'>, [number, number]> = { strength: [7, 8], muscle: [7, 8], general: [6, 7] };
 
-/** ADULT_WAVE[weekInWave 1–4] (adult-goals.md §4): weeks 1–2 lower RPE, week 3 upper, week 4 deload (RPE 6, about −40% sets). */
-export function adultWave(goal: Goal, weekInWave: number): { rpe: number; deload: boolean } {
+/** General fitness from week 5 (adult-goals.md v1.1 S1): main and secondary move to RPE 7–8; the RPE 8 ceiling holds. */
+const GENERAL_LATE: [number, number] = [7, 8];
+
+/**
+ * ADULT_WAVE[weekInWave 1–4] (adult-goals.md §4): weeks 1–2 lower RPE, week 3 upper, week 4 deload (RPE 6, about −40% sets).
+ * `week` is the program week (1-based), for S1.
+ */
+export function adultWave(goal: Goal, weekInWave: number, week = weekInWave): { rpe: number; deload: boolean } {
   if (goal === 'back_after_break') return { rpe: 6, deload: false };
-  const [lo, hi] = GOAL_RPE[goal];
+  const [lo, hi] = goal === 'general' && week > 4 ? GENERAL_LATE : GOAL_RPE[goal];
   if (weekInWave === 4) return { rpe: 6, deload: true };
   return { rpe: weekInWave === 3 ? Math.min(8, hi) : lo, deload: false };
 }
@@ -203,7 +209,7 @@ export function defaultWeeks(goal: Goal, count: number) {
       const r = BACK_AFTER_BREAK_RAMP[Math.min(4, i + 1) as 1 | 2 | 3 | 4];
       return { rpe: r.rpe };
     }
-    const w = adultWave(goal, (i % 4) + 1);
+    const w = adultWave(goal, (i % 4) + 1, i + 1);
     // A deload only once a full wave fits (a 1–3 week program has none).
     return w.deload && count >= 4 ? { rpe: 6, deload: true } : { rpe: w.deload ? GOAL_RPE[goal][0] : w.rpe };
   });

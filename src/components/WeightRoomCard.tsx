@@ -28,6 +28,8 @@ export default function WeightRoomCard(p: {
   onStyle: (s: GeneratedFormat) => void;
   tag?: string | null;
   onEditRacks?: () => void;
+  /** Team has a minor: rotation groups of 3–4 (planner §2a v1.1). */
+  minors?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const wide = width >= 900;
@@ -36,7 +38,7 @@ export default function WeightRoomCard(p: {
   const loading = p.groups === null;
   const sug = suggestStyle(p.racks, p.athletes, p.minutes);
   const chosen = p.style ?? sug.style;
-  const info = styleInfo(chosen, p.racks, Math.max(0, p.groups ?? 0), sug.perRack);
+  const info = styleInfo(chosen, p.racks, Math.max(0, p.groups ?? 0), sug.perRack, !!p.minors);
   const eqText = p.equipment.length ? p.equipment.map((e) => EQUIPMENT.find((x) => x.id === e)?.label ?? e).join(', ') : 'Nothing selected: bodyweight and bands only';
   const line = (label: string, control: React.ReactNode, note?: React.ReactNode) => (
     <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 12 : 4, alignItems: wide ? 'center' : 'stretch' }}>

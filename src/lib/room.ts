@@ -37,24 +37,28 @@ export function suggestStyle(racks: number, athletes: number, minutes: number): 
 }
 
 /** §2d / D-068.3: the rotation layout for a rack size (≤ 2 → groups of 3; 6+ → groups of 5; 4 by default). */
-export const layoutSize = (perRack: number | null | undefined): 3 | 4 | 5 => (perRack == null ? 4 : perRack <= 3 ? 3 : perRack >= 5 ? 5 : 4);
+export const layoutSize = (perRack: number | null | undefined, minors = false): 3 | 4 | 5 => {
+  const size = perRack == null ? 4 : perRack <= 3 ? 3 : perRack >= 5 ? 5 : 4;
+  // Planner §2a/§2b v1.1 (Y1): teams with a minor rotate in groups of 3–4; at 5 per rack it's still Rack rotation, capped at 4.
+  return minors && size === 5 ? 4 : size;
+};
 
 /** F60d info lines for a choice (never blocking). */
-export function styleInfo(style: GeneratedFormat, racks: number, existingGroups: number, perRack: number | null): string[] {
+export function styleInfo(style: GeneratedFormat, racks: number, existingGroups: number, perRack: number | null, minors = false): string[] {
   if (style === 'standard') return [];
   if (style === 'stations') {
     if (racks <= 0) return ['On the day, use Start stations to make groups.'];
-    return [existingGroups ? 'Uses your rack groups as station groups.' : noneYet(racks, perRack)];
+    return [existingGroups ? 'Uses your rack groups as station groups.' : noneYet(racks, perRack, minors)];
   }
   if (racks <= 0) return ['Needs at least 1 rack. Add racks above.'];
   const out: string[] = [];
   if (perRack != null && perRack <= 2) out.push(`${perRack} per rack: sessions use the groups-of-3 layout, so one position is open each turn.`);
-  if (perRack != null && perRack >= 6) out.push(`${perRack} per rack: sessions use the groups-of-5 layout, and extra athletes share a non-rack position.`);
-  out.push(existingGroups ? `Uses your ${existingGroups} rack group${existingGroups === 1 ? '' : 's'} as they are.` : noneYet(racks, perRack));
+  if (perRack != null && perRack >= 6) out.push(`${perRack} per rack: sessions use the groups-of-${minors ? 4 : 5} layout, and extra athletes share a non-rack position.`);
+  out.push(existingGroups ? `Uses your ${existingGroups} rack group${existingGroups === 1 ? '' : 's'} as they are.` : noneYet(racks, perRack, minors));
   return out;
 }
-const noneYet = (racks: number, perRack: number | null) =>
-  `Rack groups: you have none yet. Building makes ${racks} rack${racks === 1 ? '' : 's'} of ${Math.min(5, Math.max(3, perRack ?? 4))} (balanced mix). You can edit them after in Team → Racks.`;
+const noneYet = (racks: number, perRack: number | null, minors = false) =>
+  `Rack groups: you have none yet. Building makes ${racks} rack${racks === 1 ? '' : 's'} of ${Math.min(minors ? 4 : 5, Math.max(3, perRack ?? 4))} (balanced mix). You can edit them after in Team → Racks.`;
 
 /**
  * Spec B3: Rack rotation with no rack groups creates them on Build, with the existing balanced-mix auto-assign (D-026: roster,

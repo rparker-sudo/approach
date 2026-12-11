@@ -9,6 +9,7 @@ import { autoAssign, METHODS, RACK_HINTS, rackCountFor, RackMethod, sizeSummary,
 import { useTeams } from '../lib/team';
 import { FLAGS } from '../lib/flags';
 import RackBoard from '../components/RackBoard';
+import { dateKey, today } from '../lib/calendar';
 
 type Draft = { name: string; userIds: string[] };
 
@@ -49,7 +50,7 @@ export default function RacksScreen() {
   useEffect(() => {
     let alive = true;
     backend
-      .listRacks(teamId)
+      .listRacks(teamId, dateKey(today()))
       .then((r) => {
         if (!alive) return;
         const d = r.map((x) => ({ name: x.name, userIds: x.userIds }));
@@ -97,7 +98,7 @@ export default function RacksScreen() {
     const go = async () => {
       setBusy(true);
       try {
-        await backend.saveRacks(teamId, draft);
+        await backend.saveRacks(teamId, draft, dateKey(today()));
         setSaved(draft);
         setPreview(false);
         showAlert('Racks saved', g ? 'Clients see their rack on Today.' : 'Athletes see their rack on the Lift screen.');
@@ -122,7 +123,7 @@ export default function RacksScreen() {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       try {
-        await backend.saveRacks(teamId, next);
+        await backend.saveRacks(teamId, next, dateKey(today()));
         setSaved(next);
         after?.();
       } catch (e) {

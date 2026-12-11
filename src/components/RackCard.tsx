@@ -3,6 +3,7 @@ import { backend, MyRack } from '../lib/backend';
 import { useStore } from '../lib/store';
 import { useTeams } from '../lib/team';
 import { Card, colors, H2, Text } from './ui';
+import { dateKey, today } from '../lib/calendar';
 
 /**
  * R5: "You're on Rack 2" on Today. Partners show as a count ("with 2 teammates") until Legal confirms names (B5);
@@ -17,7 +18,7 @@ export default function RackCard({ teamId }: { teamId: string }) {
     if (syncing) return;
     let alive = true;
     backend
-      .myRack(teamId)
+      .myRack(teamId, dateKey(today()))
       .then((r) => alive && setRack(r))
       .catch(() => {});
     return () => {

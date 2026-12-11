@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { getExercise } from './exercises';
 import { blockRests, blocksOf, isLegHeavy, straightRests } from './groups';
 import { estimateMinutes, RestContext, tierOf } from './rest';
@@ -162,4 +163,26 @@ export function resumeRun(run: StationRun, now: number): StationRun {
   if (!run.pausedAt) return run;
   const held = Math.max(0, now - new Date(run.pausedAt).getTime());
   return { ...run, pausedAt: null, rotateAt: new Date(new Date(run.rotateAt).getTime() + held).toISOString() };
+}
+
+/** 2.5.0 F65c: 'paused', 'resumed' for 10 s after a resume, else null. `onChange` fires on each pause and resume. */
+export function usePauseState(paused: boolean, onChange?: (paused: boolean) => void): 'paused' | 'resumed' | null {
+  const [prev, setPrev] = useState(paused);
+  const [resumed, setResumed] = useState(false);
+  if (prev !== paused) {
+    setPrev(paused);
+    setResumed(!paused);
+  }
+  useEffect(() => {
+    if (!resumed) return;
+    const t = setTimeout(() => setResumed(false), 10000);
+    return () => clearTimeout(t);
+  }, [resumed]);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) return void (first.current = false);
+    onChange?.(paused);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
+  return paused ? 'paused' : resumed ? 'resumed' : null;
 }

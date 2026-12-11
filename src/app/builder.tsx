@@ -132,7 +132,7 @@ function BuilderForm() {
     if (!roomCard || !setupTeamId) return;
     let alive = true;
     backend
-      .listRacks(setupTeamId)
+      .listRacks(setupTeamId, todayKey)
       .then((r) => {
         if (!alive) return;
         setGroupsCount(r.length);
@@ -289,7 +289,7 @@ function BuilderForm() {
       );
       if (groupsNew.length) {
         made = groupsNew.length;
-        backend.saveRacks(setupTeamId, groupsNew).catch(() => showAlert("Couldn't make rack groups", 'Set them up in Team → Racks.'));
+        backend.saveRacks(setupTeamId, groupsNew, todayKey).catch(() => showAlert("Couldn't make rack groups", 'Set them up in Team → Racks.'));
       }
     }
     saveProgram(program, !coach);

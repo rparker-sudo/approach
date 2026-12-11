@@ -50,7 +50,7 @@ export default function StartWorkout() {
   // Today's check-ins (ids only) and the saved racks, polled while this screen is open.
   const poll = useCallback(async () => {
     try {
-      const [r, rk] = await Promise.all([backend.listReadiness(teamId, day), backend.listRacks(teamId)]);
+      const [r, rk] = await Promise.all([backend.listReadiness(teamId, day), backend.listRacks(teamId, day)]);
       setChecked(new Set(r.map((x) => x.userId)));
       setPolled(true);
       setRacks(rk.sort((a, b) => a.sortOrder - b.sortOrder).map((x) => ({ name: x.name, userIds: x.userIds })));
@@ -76,7 +76,7 @@ export default function StartWorkout() {
     const res = syncRacks(racks, present, new Set(st.away));
     if (!res) return;
     backend
-      .saveRacks(teamId, res.racks)
+      .saveRacks(teamId, res.racks, day)
       .then(() => {
         setRacks(res.racks);
         if (res.added.length) setNote(res.added.map((a) => `${nameOf(a.userId)} → ${res.racks[a.rack].name}`).join(' · '));
@@ -102,7 +102,7 @@ export default function StartWorkout() {
     const go = async () => {
       setBusy(true);
       try {
-        await backend.saveRacks(teamId, next);
+        await backend.saveRacks(teamId, next, day);
         setRacks(next);
         update({ ...st, builtDay: day });
         setNote(null);
@@ -165,12 +165,12 @@ export default function StartWorkout() {
               general={g}
               onChange={(next) => {
                 setRacks(next);
-                backend.saveRacks(teamId, next).catch((e) => showAlert("Couldn't save racks", e instanceof Error ? e.message : 'Try again.'));
+                backend.saveRacks(teamId, next, day).catch((e) => showAlert("Couldn't save racks", e instanceof Error ? e.message : 'Try again.'));
               }}
               onRename={(i, name) => {
                 const next = racks.map((r, k) => (k === i ? { ...r, name } : r));
                 setRacks(next);
-                backend.saveRacks(teamId, next).catch(() => {});
+                backend.saveRacks(teamId, next, day).catch(() => {});
               }}
             />
           ) : null}

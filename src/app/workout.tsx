@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -7,6 +6,7 @@ import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Body, BRAND, Button, Card, Chip, ChipRow, colors, display, Icon, Label, Note, Pill, Row, Text, TextInput } from '../components/ui';
 import { dateKey, today } from '../lib/calendar';
+import { buzz } from '../lib/haptics';
 import { showAlert } from '../lib/dialog';
 import { CATEGORY_LABEL, getExercise } from '../lib/exercises';
 import { formatRest , homeAllowed } from '../lib/generator';
@@ -18,7 +18,7 @@ import HomeLogo from '../components/HomeLogo';
 import { EXTRA_RECOVERY_SESSIONS, RECOVERY_NOTE, recoveryProgram } from '../lib/recovery';
 import { blocksOf, labelOf } from '../lib/groups';
 import { backend , canLog } from '../lib/backend';
-import { runState, stationFor, StationRun } from '../lib/stations';
+import { isPaused, runState, stationFor, StationRun, usePauseState } from '../lib/stations';
 import { adjustRest, clock, Rest, secondsLeft, startRest } from '../lib/restTimer';
 import { ConsentBanner } from '../components/Consent';
 import { useStore } from '../lib/store';
@@ -28,7 +28,7 @@ import { estimateStrength, uid } from '../lib/util';
 import { goBack } from '../lib/nav';
 import { INTENSITY_LABEL, LEGAL, TALK_TEST, weekIndex } from '../lib/general';
 import WarmupCard from '../components/WarmupCard';
-import { RotationClock, RotationToday, useRotation } from '../components/RotationAthlete';
+import { pauseWord, RotationClock, RotationToday, useRotation } from '../components/RotationAthlete';
 import { blockMinutes, positionAt } from '../lib/rotation';
 import { CoachingNote, CooldownCard, SessionSummary } from '../components/Coaching';
 import { cooldownMinutes, rotationHeader, standardHeader } from '../lib/coaching';
@@ -43,18 +43,6 @@ type Draft = { entries: Entry[]; index: number; note: string; startedAt: number;
 type Summary = { sets: number; total: number; minutes: number; prs: string[]; team: boolean };
 
 const draftKey = (programId: string, sessionId: string) => `approach/workout-draft/${programId}/${sessionId}/${dateKey(today())}`;
-
-function buzz() {
-  if (Platform.OS === 'web') {
-    try {
-      (navigator as Navigator & { vibrate?: (p: number | number[]) => boolean }).vibrate?.([200, 100, 200]);
-    } catch {
-      /* not supported */
-    }
-  } else {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  }
-}
 
 export default function Workout() {
   useKeepAwake();
@@ -107,7 +95,7 @@ export default function Workout() {
         .then((x) => alive && setRun(x))
         .catch(() => {});
     backend
-      .listRacks(program.teamId)
+      .listRacks(program.teamId, dateKey(today()))
       .then((rk) => {
         if (!alive) return;
         const i = [...rk].sort((a, b) => a.sortOrder - b.sortOrder).findIndex((x) => x.userIds.length > 0);
@@ -288,9 +276,22 @@ export default function Workout() {
     return () => clearInterval(t);
   }, [run]);
 
+  // 2.5.0 F65c: Pause freezes everything, the athlete's own rest timer too; Resume gives back the same seconds.
+  const stationPause = usePauseState(stationsOn && isPaused(run));
+  const roomPause = stationsOn ? stationPause : rot.pause;
+  const [restFrozenAt, setRestFrozenAt] = useState<number | null>(null);
+  const frozenFrom = useRef<number | null>(null);
+  usePauseState(roomPause === 'paused', (p) => {
+    buzz();
+    const at = Date.now();
+    const from = frozenFrom.current;
+    frozenFrom.current = p ? at : null;
+    setRestFrozenAt(p ? at : null);
+    if (!p && from != null) setRest((r) => (r ? { ...r, endAt: r.endAt + (at - from) } : r));
+  });
   // Tick while resting.
   useEffect(() => {
-    if (!rest) return;
+    if (!rest || restFrozenAt != null) return;
     const t = setInterval(() => {
       const at = Date.now();
       setNow(at);
@@ -301,8 +302,8 @@ export default function Workout() {
       }
     }, 250);
     return () => clearInterval(t);
-  }, [rest]);
-  const left = rest ? secondsLeft(rest, now) : 0;
+  }, [rest, restFrozenAt]);
+  const left = rest ? secondsLeft(rest, restFrozenAt ?? now) : 0;
   useEffect(() => {
     if (!restDone) return;
     const t = setTimeout(() => setRestDone(false), 4000);
@@ -606,8 +607,9 @@ export default function Workout() {
           <View style={{ gap: 2 }}>
             <Text style={{ fontSize: 18, fontWeight: '700' }}>{`Station ${stations.indexOf(myStation!) + 1} · ${myStation!.name}`}</Text>
             <Text style={{ fontSize: 14, fontVariant: ['tabular-nums'] }}>
-              {`Rotate in ${clock(rs.secondsLeft)}${nextStation && rs.round + 1 < run!.rounds ? ` → Station ${stations.indexOf(nextStation) + 1} (${nextStation.name})` : ''}`}
+              {`${pauseWord(stationPause)} ${clock(rs.secondsLeft)}${nextStation && rs.round + 1 < run!.rounds ? ` → Station ${stations.indexOf(nextStation) + 1} (${nextStation.name})` : ''}`}
             </Text>
+            {stationPause === 'paused' ? <Text style={{ fontSize: 13, color: colors.muted }}>Your coach paused the clock.</Text> : null}
             {mode === 'focus' && plan[idx]?.stationId !== myStation!.id && plan.some((pe) => pe.stationId === myStation!.id) ? (
               <Button small kind="secondary" title={`Go to Station ${stations.indexOf(myStation!) + 1}`} onPress={() => update({ index: plan.findIndex((pe) => pe.stationId === myStation!.id) })} />
             ) : null}

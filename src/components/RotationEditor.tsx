@@ -7,6 +7,7 @@ import { resolveExercise } from '../lib/resolve';
 import { blockMinutes, positionName, restPerPosition, rotationTimeFor, SPOT_LABEL, startPosition, suggestRotation } from '../lib/rotation';
 import type { Program, RotationBlock, RotationPosition, Session } from '../lib/types';
 import { Button, Card, colors, Label, Row, Text, TextInput, Toggle } from './ui';
+import { dateKey, today } from '../lib/calendar';
 
 /**
  * F53 rotation cards (program-design §4b). One card per block: numbered positions, a Rack chip, the spotter toggle,
@@ -20,7 +21,7 @@ export default function RotationEditor({ program, session, onChange }: { program
     let alive = true;
     if (!program.teamId) return;
     backend
-      .listRacks(program.teamId)
+      .listRacks(program.teamId, dateKey(today()))
       .then((r) => alive && setGroupSizes(r.filter((x) => x.userIds.length).map((x) => ({ name: x.name, n: x.userIds.length }))))
       .catch(() => {});
     return () => {

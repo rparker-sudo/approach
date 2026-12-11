@@ -15,7 +15,7 @@ import RotationRing from '../../components/RotationRing';
 import { CARD_GAP, fitAll, fitRackGrid, fitRings, fitStations, RING_GAP, SECTION_GAP, TILE_GAP_LIVE } from '../../lib/boardFit';
 import QRCode from '../../components/QRCode';
 import { APP_URL } from '../../lib/links';
-import { runState, stationFor, StationRun } from '../../lib/stations';
+import { isPaused, runState, usePauseState, stationFor, StationRun } from '../../lib/stations';
 import { BATTERY_LABEL } from '../../lib/testing';
 import { ALL, useTeams } from '../../lib/team';
 import { isGeneral } from '../../lib/general';
@@ -108,7 +108,7 @@ function Board({ teamId }: { teamId: string }) {
         backend.listLiveProgress(teamId, day),
         backend.bestsSince(teamId, startOfDay),
         backend.boardTests(teamId, day),
-        backend.listRacks(teamId),
+        backend.listRacks(teamId, day),
         backend.getStationRun(teamId, day),
       ]);
       // 2.4.4: each rack's own clock (ring view between the coach's clocks). Older servers without 016: none.
@@ -321,6 +321,10 @@ function Board({ teamId }: { teamId: string }) {
   const stList = stSession?.stations ?? [];
   const rs = run && stSession && stList.length ? runState(run, now) : null;
   const gridOn = !!rs && rs.phase !== 'done' && view === 'live';
+  // 2.5.0 F65b: the only new board content is the word PAUSED and the frozen number (no reason, who or duration).
+  const paused = isPaused(run);
+  const pauseState = usePauseState(paused);
+  const spoken = (sec: number) => (pauseState ? `${pauseState === 'paused' ? 'Paused' : 'Resumed'}. Rotate in ${clock(sec)}.` : undefined);
   const sortedRacks = [...racks].sort((a, b) => a.sortOrder - b.sortOrder).filter((r) => r.userIds.length);
 
   // 2.4.0 F55b rack rotation ring view: only during a rotation block. Board-safe data only (position, exercise name, board
@@ -368,11 +372,11 @@ function Board({ teamId }: { teamId: string }) {
   const checkInUrl = APP_URL ? `${APP_URL}/` : Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}/` : null;
   const showCheckInQr = FLAGS.coachTools243 && view === 'live' && !!checkInUrl && !run && today_.lifting.length > 0 && !today_.test;
   const sessionLine = ringOn && coachRing
-    ? `Rack rotation · ${rotNow!.block.group} · Round ${rotNow!.round + 1} of ${rotNow!.block.rounds}`
+    ? `Rack rotation · ${rotNow!.block.group} · Round ${rotNow!.round + 1} of ${rotNow!.block.rounds}${paused ? ' · Paused' : ''}`
     : ringOn
     ? `Rack rotation · ${rotSession!.name}`
     : gridOn
-    ? `Stations · Round ${rs!.round + 1} of ${run!.rounds}`
+    ? `Stations · Round ${rs!.round + 1} of ${run!.rounds}${paused ? ' · Paused' : ''}`
     : today_.test
     ? `Testing day: ${BATTERY_LABEL[today_.test]}`
     : today_.lifting.map((s) => (today_.lifting.length > 1 ? `${s.label}: ${s.session!.name}` : s.session!.name)).join(' · ');
@@ -382,7 +386,8 @@ function Board({ teamId }: { teamId: string }) {
   else if (ringOn)
     body = (
       <View style={{ gap: 12 }}>
-        <Text accessibilityLiveRegion="polite" numberOfLines={1} style={{ color: coachRing ? P.ink : P.muted, fontSize: coachRing ? big(48) : big(28), fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+        {coachRing && paused ? <Text style={{ color: P.ink, fontSize: big(28), fontWeight: '700', letterSpacing: 2 }}>PAUSED</Text> : null}
+        <Text accessibilityLiveRegion="polite" accessibilityLabel={coachRing && rotNow ? spoken(rotNow.secondsLeft) : undefined} numberOfLines={1} style={{ color: coachRing ? P.ink : P.muted, fontSize: coachRing ? big(48) : big(28), fontWeight: '700', fontVariant: ['tabular-nums'] }}>
           {fitOn ? ringClockLine : `Rotate in ${clock(rotNow!.secondsLeft)}`}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: fitOn ? RING_GAP : 16, justifyContent: fitOn ? 'center' : undefined }}>
@@ -501,8 +506,9 @@ function Board({ teamId }: { teamId: string }) {
             {new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
           </Text>
           {sessionLine ? <Text style={{ color: P.muted, fontSize: big(24) }}>{sessionLine}</Text> : null}
+          {gridOn && paused ? <Text style={{ color: P.ink, fontSize: big(28), fontWeight: '700', letterSpacing: 2 }}>PAUSED</Text> : null}
           {gridOn ? (
-            <Text style={{ color: P.ink, fontSize: big(48), fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+            <Text accessibilityLiveRegion="polite" accessibilityLabel={spoken(rs!.secondsLeft)} style={{ color: P.ink, fontSize: big(48), fontWeight: '700', fontVariant: ['tabular-nums'] }}>
               {rs!.phase === 'transition' ? `Move to your next station · ${clock(rs!.secondsLeft)}` : `Rotate in ${clock(rs!.secondsLeft)}`}
             </Text>
           ) : null}

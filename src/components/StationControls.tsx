@@ -98,7 +98,7 @@ export default function StationControls({ team }: { team: Team }) {
 
   async function fillRacks() {
     // Balanced auto-assign for the athletes who aren't on a rack, added to the existing racks.
-    const base = racks.length ? racks.map((r) => ({ name: r.name, userIds: [...r.userIds] })) : stations.map((_, i) => ({ name: `Rack ${i + 1}`, userIds: [] as string[] }));
+    const base = racks.length ? racks.map((r) => ({ name: r.name, userIds: [...r.userIds], size: r.maxSize ?? null })) : stations.map((_, i) => ({ name: `Rack ${i + 1}`, userIds: [] as string[] }));
     const groups = autoAssign(
       missing.map((m) => ({ userId: m.userId, level: m.level ?? null, position: m.position ?? null, groupId: m.groupId ?? null })),
       base.length,

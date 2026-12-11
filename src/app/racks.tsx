@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { Body, Button, Card, Chip, ChipRow, colors, Field, H2, Icon, Label, Note, Row, Screen, Stepper, Text } from '../components/ui';
@@ -334,6 +334,8 @@ export default function RacksScreen() {
                   persist(next);
                 }}
               />
+              {/* C1: this screen is the coach's final check; Start opens the Start screen (Who's here and the clock). */}
+              {FLAGS.rackPick ? <Button title="Start" onPress={() => router.push({ pathname: '/start/[teamId]', params: { teamId } })} /> : null}
             </>
           ) : saved ? (
             <View style={{ gap: 6 }}>

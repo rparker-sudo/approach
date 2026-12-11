@@ -182,7 +182,7 @@ function Today() {
       {activeProgram.teamId ? null : <CapNotice program={activeProgram} />}
       {activeProgram.teamId ? <AttendanceCheck program={activeProgram} /> : null}
       {/* F21: no rack card on a home day. */}
-      {activeProgram.teamId && session?.location !== 'home' ? <RackCard teamId={activeProgram.teamId} /> : null}
+      {activeProgram.teamId && session?.location !== 'home' ? <RackCard teamId={activeProgram.teamId} canPick={!!session && !onBreak} /> : null}
       {/* F20: opens once the first time an upcoming home day appears (closing counts as bodyweight only). */}
       {homeSheet || (!data.homeEquipmentAsked && week.slice(i).some((p) => activeProgram.sessions.find((x) => x.id === p.sessionId)?.location === 'home')) ? (
         <HomeEquipmentSheet onClose={() => setHomeSheet(false)} />

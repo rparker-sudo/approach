@@ -277,7 +277,9 @@ function BuilderForm() {
     let made = 0;
     if (roomCard && setupTeamId && chosenStyle === 'rack_rotation' && groupsCount === 0 && racks > 0) {
       const lv = coachExtras[setupTeamId]?.levels ?? {};
-      const groupsNew = makeRackGroups(
+      // 2.5.0 (Ryan, Dec 10; planner §2a): with athlete picks, Build saves the rack names and count only (empty racks);
+      // each day starts empty with those names.
+      const groupsNew = FLAGS.rackPick ? Array.from({ length: racks }, (_, i) => ({ name: `Rack ${i + 1}`, userIds: [] as string[] })) : makeRackGroups(
         rosterAll.map((m) => {
           // D-031 (compliance § 2.4.2 #3): an athlete whose level resolves lower because of another team counts one lower;
           // the other team is never named or shown.

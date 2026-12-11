@@ -48,7 +48,7 @@ export function toggleHere(s: HereState, userId: string, here: boolean): HereSta
  * Keep today's racks in step with Who's here: present athletes not on a rack go to the smallest rack; athletes not
  * here come off. Returns the new racks and who was added (for the coach's notice), or null when nothing changes.
  */
-export function syncRacks(racks: RackDraft[], present: Set<string>, away: Set<string> = new Set()): { racks: RackDraft[]; added: { userId: string; rack: number }[]; removed: string[] } | null {
+export function syncRacks(racks: RackDraft[], present: Set<string>, away: Set<string> = new Set(), sizes?: number[]): { racks: RackDraft[]; added: { userId: string; rack: number }[]; removed: string[] } | null {
   if (!racks.length) return null;
   // Only athletes the coach marked not here come off (never because a list hasn't loaded yet).
   const removed = racks.flatMap((r) => r.userIds.filter((u) => away.has(u)));
@@ -57,7 +57,9 @@ export function syncRacks(racks: RackDraft[], present: Set<string>, away: Set<st
   const added: { userId: string; rack: number }[] = [];
   for (const u of [...present].sort()) {
     if (placed.has(u)) continue;
-    const k = suggestRack(next);
+    // 2.5.0 (C2): with Rack sizes, only the smallest rack with room; when every rack is full the coach places them.
+    const k = sizes ? next.map((r, i) => ({ i, n: r.userIds.length })).filter((x) => x.n < (sizes[x.i] ?? Infinity)).sort((a, b) => a.n - b.n)[0]?.i ?? -1 : suggestRack(next);
+    if (k < 0) continue;
     next[k].userIds.push(u);
     placed.add(u);
     added.push({ userId: u, rack: k });

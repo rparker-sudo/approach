@@ -11,6 +11,7 @@ import { showAlert } from '../../lib/dialog';
 import { autoAssign, rackCountFor } from '../../lib/racks';
 import type { RackDraft } from '../../lib/rackMoves';
 import { useTeams } from '../../lib/team';
+import { FLAGS } from '../../lib/flags';
 import { emptyHere, HereState, loadHere, presentIds, saveHere, syncRacks, toggleHere } from '../../lib/whosHere';
 
 const POLL_MS = 15000;
@@ -33,6 +34,9 @@ export default function StartWorkout() {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [polled, setPolled] = useState(false);
+  // 2.5.0 (rackPick): racks come from picks and the coach's placing; late arrivals join only once the clock has started.
+  const [sizes, setSizes] = useState<number[] | null>(null);
+  const [started, setStarted] = useState(false);
 
   // Device-only Who's here.
   useEffect(() => {
@@ -50,10 +54,18 @@ export default function StartWorkout() {
   // Today's check-ins (ids only) and the saved racks, polled while this screen is open.
   const poll = useCallback(async () => {
     try {
-      const [r, rk] = await Promise.all([backend.listReadiness(teamId, day), backend.listRacks(teamId, day)]);
+      const [r, rk, counts, run] = await Promise.all([
+        backend.listReadiness(teamId, day),
+        backend.listRacks(teamId, day),
+        FLAGS.rackPick ? backend.rackCounts(teamId, day) : Promise.resolve(null),
+        FLAGS.rackPick ? backend.getStationRun(teamId, day) : Promise.resolve(null),
+      ]);
       setChecked(new Set(r.map((x) => x.userId)));
       setPolled(true);
-      setRacks(rk.sort((a, b) => a.sortOrder - b.sortOrder).map((x) => ({ name: x.name, userIds: x.userIds })));
+      const sorted = rk.sort((a, b) => a.sortOrder - b.sortOrder);
+      setRacks(sorted.map((x) => ({ name: x.name, userIds: x.userIds, size: x.maxSize ?? null })));
+      if (counts) setSizes(sorted.map((x) => counts.find((c) => c.groupId === x.id)?.rackSize ?? 4));
+      setStarted(!!run);
     } catch {
       /* offline: keep the last values */
     }
@@ -67,13 +79,14 @@ export default function StartWorkout() {
   const ids = roster.map((m) => m.userId);
   const nameOf = (u: string) => roster.find((m) => m.userId === u)?.name ?? (team?.kind === 'general' ? 'Client' : 'Athlete');
   const present = presentIds(ids, checked, st);
-  const built = st.builtDay === day;
+  const picks = FLAGS.rackPick && team?.kind !== 'general';
+  const built = picks ? started : st.builtDay === day;
 
   // After today's racks are built: keep them in step with Who's here (late arrivals in, "not here" out).
   const presentKey = [...present].sort().join();
   useEffect(() => {
     if (!built || !racks || !roster.length || !polled) return;
-    const res = syncRacks(racks, present, new Set(st.away));
+    const res = syncRacks(racks, present, new Set(st.away), picks ? sizes ?? undefined : undefined);
     if (!res) return;
     backend
       .saveRacks(teamId, res.racks, day)
@@ -83,7 +96,7 @@ export default function StartWorkout() {
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, presentKey, racks?.length, roster.length, polled]);
+  }, [built, presentKey, racks?.length, roster.length, polled, sizes?.join()]);
 
   if (!team) return <Body muted>Team not found.</Body>;
   const g = team.kind === 'general';
@@ -152,12 +165,15 @@ export default function StartWorkout() {
             {notHere.map((m) => row(m, false))}
           </Card>
 
+          {picks ? null : (
           <Card>
             <H2>Racks</H2>
             <Button title={built ? 'Rebuild racks from who’s here' : 'Build racks from who’s here'} disabled={busy || !here.length} onPress={build} />
             {built ? <Text style={{ fontSize: 13, color: colors.muted }}>{`Late arrivals join the smallest rack when they check in or you mark them here.`}</Text> : null}
             {note ? <Note>{note}</Note> : null}
           </Card>
+          )}
+          {picks && note ? <Note>{note}</Note> : null}
           {racks?.length ? (
             <RackBoard
               racks={racks}

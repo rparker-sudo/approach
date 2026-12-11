@@ -64,6 +64,20 @@ ok(/const assign = FLAGS\.rackAssign && !g;/.test(rs), 'B: rackAssign off (or a 
 for (const f2 of ['src/app/board/[teamId].tsx', 'src/components/RackCard.tsx', 'src/components/RotationAthlete.tsx', 'src/app/workout.tsx'])
   ok(!/Over the rack size|Suggested: 3 per bar|All beginners|one coach for up to/.test(read(f2)), `B: no rack-size line or Y-hint on ${f2}`);
 
+// ---- Part C: athlete rack picks, daily racks ----
+const card = read('src/components/RackCard.tsx');
+ok(['Pick your rack', "Choose where you&apos;ll lift today.", 'just filled. Pick another.', 'All racks are full. Your coach will place you.', "You&apos;re not on a rack yet. Your coach will place you.", "Couldn't save your rack. Try again.", 'Connect to pick a rack.', 'May have changed.', 'Racks are set for today.', "'Full'", "'Yours'"].every((x) => card.includes(x)), 'C: pick card strings (F67a–b)');
+ok(/const pickOn = FLAGS\.rackPick && canPick && !general;/.test(card), 'C: no pick card on trainer teams or with rackPick off');
+ok(!/check.?in/i.test(card.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'C: the pick card never says check-in');
+const types = read('src/lib/backend/types.ts');
+const rc = types.match(/export type RackCount = \{([^}]*)\}/)?.[1] ?? '';
+ok(rc.replace(/\s/g, '') === 'groupId:string;name:string;sortOrder:number;rackSize:number;members:number;names:string[];mine:boolean', 'C: the athlete payload has no unplaced list, roster total or unplaced count');
+ok(!/whosHere|presentIds|markAttendance/.test(card), "C: a pick never touches Who's here or attendance");
+ok(/FLAGS\.rackPick \? Array\.from\(\{ length: racks \}/.test(read('src/app/builder.tsx')), 'C: Build saves empty named racks');
+ok(/picks \? null : \(/.test(read('src/app/start/[teamId].tsx')), 'C: the Start screen drops its build-racks step');
+const mig = read('supabase/migrations/018_racks_daily_pause.sql');
+ok(/pg_advisory_xact_lock/.test(mig) && /for update/.test(mig), 'C: picks are checked under a lock on the server');
+
 if (f) {
   console.log(`${f} FAIL`);
   process.exit(1);

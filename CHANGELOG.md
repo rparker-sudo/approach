@@ -4,6 +4,16 @@ Version numbers: whole numbers (1.0, 2.0) for big changes, decimals (1.1, 1.2) f
 The number is in `app.json` (`expo.version`, written as 1.1.0 for 1.1) and shows in the app under Settings.
 Each version has a matching GitHub tag (`v1.0`, `v1.1`, …) and download (`approach-1.0.zip`).
 
+## 2.5.0 — New look, Pause and athlete rack picks (approved for deploy December 10, 2026)
+Built from `docs/specs/v2.5.0.md` on branch `v2.5.0`, Parts A–F (2.4.5 folded in). **Migration `018`** (run after 017; safe to re-run). Report: `reports/v2.5.0-acceptance.md`.
+- **A new look on every screen.** Cleaner cards and controls, a tab indicator, icons in place of emoji, and a light theme with a soft grey page and white cards. Small effects where they carry meaning: press feedback, a set tick, a rest ring, number tickers, a loading shimmer, a gentle fade-in, and a once-a-day sweep round the Today card. The board stays flat, dark and still. Text, error and control colours now meet contrast rules for everyone.
+- **Pause.** The coach can pause the room clock. Every rack's clock, the board and athletes' rest timers stop, and Resume gives back the exact seconds.
+- **Easier rack assignment.** Search, "No rack" first, tap a name then Place, Fill racks for the unplaced, Shuffle everyone, and a rack size (default 4 for teams with minors, 3 on load-test days).
+- **Athletes pick their rack.** Racks are daily: names carry over, people don't. Athletes with recorded consent pick a rack before the coach starts; picking closes at Start. Past days' picks are deleted on the coach's next rack use.
+- **Clearer workout lines.** "RPE 7 · about 3 reps left", tempo spelled out, "Max effort · every rep fast" with an explainer, one cue in view while logging, and each set's target in its row.
+- **Programming updates.** General fitness for adults moves to RPE 7–8 from week 5; Muscle plans reach at least 10 weekly sets per muscle group; teams with minors plan rack groups of 3–4.
+- Off switches: `clockPause`, `rackAssign`, `rackPick`, `uiRedesign250` in `src/lib/flags.ts`. Checks: `scripts/checks/v250-check.ts`, `scripts/checks/v250-local-check.ts`, `supabase/tests/rls-2.5.0.sql`.
+
 ## 2.4.4 — Board fit and drag polish (built December 1, 2026)
 Founder requests, branch `v2.4.4`. **No migration** (uses 016's `rack_clocks`, read by the coach). Report: `reports/v2.4.4-acceptance.md`.
 - **Every rack on the board, always.** The live view by rack never pages: tiles shrink to fit, switching to a one-line form (name and rest, sets or Done) when space is tight. Athletes who aren't on a rack show under "Other athletes" only once they start.

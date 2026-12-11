@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckIn, RestRing, Ticker } from '../components/fx';
+import { effortText, isMaxEffort, MAX_EFFORT_EXPLAINER } from '../lib/presentation';
 import { Body, BRAND, Button, Card, Chip, ChipRow, colors, display, Icon, Label, Note, Pill, Row, Text, TextInput } from '../components/ui';
 import { dateKey, today } from '../lib/calendar';
 import { buzz } from '../lib/haptics';
@@ -32,7 +33,7 @@ import WarmupCard from '../components/WarmupCard';
 import { pauseWord, RotationClock, RotationToday, useRotation } from '../components/RotationAthlete';
 import { blockMinutes, positionAt } from '../lib/rotation';
 import { CoachingNote, CooldownCard, SessionSummary } from '../components/Coaching';
-import { cooldownMinutes, rotationHeader, standardHeader } from '../lib/coaching';
+import { cooldownMinutes, cueFor, noteLines, rotationHeader, standardHeader } from '../lib/coaching';
 import { FLAGS } from '../lib/flags';
 import { blockOf } from '../lib/warmup';
 import { needsRampUp, RAMP_REST_SEC, rampSetsFor, SESSION_TYPE_LABEL, sessionType, WARMUP_PARTS, warmupMinutes, type RampSet, type WarmupPart } from '../lib/warmup';
@@ -836,8 +837,9 @@ function ExerciseCard({
       </Pressable>
       <VersionLine exerciseId={pe.exerciseId} teamExerciseId={pe.teamExerciseId} teamId={teamId} />
       <Text style={{ fontSize: 16, fontWeight: '600' }}>
-        {pe.sets} × {pe.reps} <Text style={{ fontSize: 13, color: colors.muted }}>· {pe.effort} {pe.restSecResolved > 0 ? ` · Rest ${formatRest(pe.restSecResolved)}` : ''}</Text>
+        {pe.sets} × {pe.reps} <Text style={{ fontSize: 13, color: colors.muted }}>· {effortText(pe.effort)} {pe.restSecResolved > 0 ? ` · Rest ${formatRest(pe.restSecResolved)}` : ''}</Text>
       </Text>
+      {isMaxEffort(pe.effort) ? <Text style={{ fontSize: 13, color: colors.muted }}>{MAX_EFFORT_EXPLAINER}</Text> : null}
       {info.weighted && !timed ? (
         suggestion ? (
           <Text style={{ fontSize: 13 }}>
@@ -851,6 +853,8 @@ function ExerciseCard({
         )
       ) : null}
       {pe.notes ? <CoachingNote notes={pe.notes} variant="athlete" prefix={generatedNotes ? null : general ? 'Trainer' : 'Coach'} /> : null}
+      {/* P4: one cue stays visible while logging; the row's intent cue (in its notes), else the catalog cue. */}
+      {!noteLines(pe.notes).includes(cueFor(pe.exerciseId, pe.role)) && info.howTo.cues[0] ? <Text style={{ fontSize: 16, color: colors.ink }}>{info.howTo.cues[0]}</Text> : null}
       {harder && onHarder ? (
         <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 10, gap: 6 }}>
           <Text style={{ fontSize: 14, fontWeight: '600' }}>{`Ready for a harder version? ${harder.name}`}</Text>
@@ -897,7 +901,10 @@ function ExerciseCard({
         <Text style={{ width: big ? 72 : 44, fontSize: 12, color: colors.muted, textAlign: 'center' }}>Done</Text>
       </Row>
       {entry.sets.map((s, si) => (
-        <Row key={si} style={{ gap: 8 }}>
+        <View key={si} style={{ gap: 2 }}>
+        {/* P5: the target sits in each set row (prefilled); no per-set RPE. */}
+        {!timed ? <Text style={{ fontSize: 12, color: colors.muted }}>{`Set ${si + 1} of ${entry.sets.length} · ${pe.reps} reps`}</Text> : null}
+        <Row style={{ gap: 8 }}>
           <Text style={{ width: 30, fontWeight: '600', color: colors.muted }}>{si + 1}</Text>
           {info.weighted ? (
             <TextInput
@@ -941,6 +948,7 @@ function ExerciseCard({
             ) : null}
           </Pressable>
         </Row>
+        </View>
       ))}
     </Card>
   );

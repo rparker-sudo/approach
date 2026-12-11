@@ -154,7 +154,7 @@ function Today() {
       {easingOpen ? (
         <Sheet title="Easing back in" onClose={() => setEasingOpen(false)}>
           <Body>
-            {`Lighter week: effort tops out at RPE 6 and weights start a little lower. Back to normal on ${formatKey(
+            {`Lighter week: effort tops out at RPE 6, about 4 reps left, and weights start a little lower. Back to normal on ${formatKey(
               dateKey(addDays(new Date(`${easing.until}T12:00:00`), 1)),
               { month: 'short', day: 'numeric' },
             )}.`}

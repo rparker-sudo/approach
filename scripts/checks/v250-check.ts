@@ -1,4 +1,5 @@
 // 2.5.0 logic checks (docs/specs/v2.5.0.md acceptance criteria). Grows with each part.
+import { effortText, MAX_EFFORT_EXPLAINER, spellTempo } from '../../src/lib/presentation';
 import { FLAGS } from '../../src/lib/flags';
 import { isPaused, pauseRun, resumeRun, runState, type StationRun } from '../../src/lib/stations';
 import { fillNoRack, rackSizeOf } from '../../src/lib/racks';
@@ -98,6 +99,19 @@ ok(/Estimated strength, last 6 weeks/.test(read('src/app/(tabs)/progress.tsx')) 
 ok(/controlLine/.test(ui), 'D: controls use borderControl');
 const tok = JSON.parse(read('src/lib/brand-tokens.json'));
 ok(JSON.stringify(tok).includes('#8A8F97') && JSON.stringify(tok).includes('#FF6B6B') && JSON.stringify(tok).includes('#7A7F87'), 'D: contrast fixes in tokens (outside the flag)');
+
+// ---- Part E: training presentation (P1–P5) ----
+ok(effortText('RPE 7') === 'RPE 7 · about 3 reps left', 'E P1: RPE 7 · about 3 reps left');
+ok(effortText('RPE 6–7') === 'RPE 6–7 · about 3–4 reps left', 'E P1: range RPE 6–7 · about 3–4 reps left');
+ok(effortText('RPE 8') === 'RPE 8 · about 2 reps left', 'E P1: RPE 8 · about 2');
+ok(effortText('RPE 6, tempo 3-1-1') === 'RPE 6 · about 4 reps left, 3 s down · 1 s pause · 1 s up', 'E P2: tempo spelled out');
+ok(spellTempo('3-0-1') === '3 s down · no pause · 1 s up', 'E P2: 3-0-1 reads no pause');
+ok(effortText('Max effort') === 'Max effort · every rep fast' && MAX_EFFORT_EXPLAINER === 'Move it as fast as you can. This is about speed, not the heaviest weight.', 'E P3: Max effort line and explainer');
+ok(effortText('Light') === 'Light', 'E: other effort text unchanged');
+const wk = read('src/app/workout.tsx');
+ok(/Set \$\{si \+ 1\} of \$\{entry\.sets\.length\} · \$\{pe\.reps\} reps/.test(wk) && !/rpe:/i.test(wk.match(/type LoggedSet[^}]*}/)?.[0] ?? ''), 'E P5: target in each set row; no per-set RPE');
+ok(/info\.howTo\.cues\[0\]/.test(wk), 'E P4: catalog cue when the row has no intent cue');
+ok(!/presentation/.test(boardSrc), 'E: nothing from Part E on the board');
 
 if (f) {
   console.log(`${f} FAIL`);

@@ -31,5 +31,10 @@ const err = async (p: Promise<unknown>) => { try { await p; return ''; } catch (
   await as('a3'); ok((await err(b.pickMyRack('t', c[0].groupId))) === 'Your coach will place you.', 'C5 no pick without recorded consent');
   await as('c1'); await b.saveStationRun({ teamId: 't', day, sessionId: 's', round: 0, rounds: 2, stationSec: 60, transitionSec: 0, rotateAt: new Date().toISOString(), endedAt: null });
   await as('a0'); ok((await err(b.pickMyRack('t', c[1].groupId))) === 'Racks are set for today.', 'A1 picking closes at Start');
+  let wakes = 0;
+  const stop = b.subscribeBoard('t', () => wakes++, () => {});
+  await as('c1'); await b.listRacks('t', day); await b.rackCounts('t', day);
+  stop();
+  ok(wakes === 0, 'reading racks on a rolled day never wakes the board (the demo board looped on this)');
   if (f) process.exit(1);
 })();

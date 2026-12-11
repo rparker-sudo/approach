@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useState } from 'react';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgeQuestionScreen } from '../../components/AgeGate';
@@ -115,13 +115,20 @@ export default function TabsLayout() {
             lineHeight: 16,
           },
           sceneStyle: { backgroundColor: colors.bg },
+          ...(colors.redesign
+            ? {
+                tabBarLabel: ({ focused, color, children }: { focused: boolean; color: unknown; children: string }) => (
+                  <Text style={{ fontFamily: focused ? fonts.semibold : fonts.medium, fontSize: 12, lineHeight: 16, color: color as string }}>{children}</Text>
+                ),
+              }
+            : null),
         }}
       >
         <Tabs.Screen
           name="index"
           options={{
             title: coach ? (general ? 'Clients' : 'Team') : general ? 'Today' : 'Lift',
-            tabBarIcon: ({ color }) => <Icon name={coach ? 'person.3' : 'dumbbell'} color={color as string} />,
+            tabBarIcon: ({ color, focused }) => <TabIcon focused={focused} name={coach ? 'person.3' : 'dumbbell'} color={color as string} />,
           }}
         />
         <Tabs.Screen
@@ -130,14 +137,14 @@ export default function TabsLayout() {
             title: 'Fuel',
             // 2.3.0 F34: no Fuel in general teams.
             href: general ? null : undefined,
-            tabBarIcon: ({ color }) => <Icon name="fork.knife" color={color as string} />,
+            tabBarIcon: ({ color, focused }) => <TabIcon focused={focused} name="fork.knife" color={color as string} />,
           }}
         />
         <Tabs.Screen
           name="program"
           options={{
             title: coach && general ? 'Program' : 'Plan',
-            tabBarIcon: ({ color }) => <Icon name="calendar" color={color as string} />,
+            tabBarIcon: ({ color, focused }) => <TabIcon focused={focused} name="calendar" color={color as string} />,
           }}
         />
         <Tabs.Screen
@@ -145,11 +152,22 @@ export default function TabsLayout() {
           options={{
             title: 'Progress',
             href: coach ? null : undefined,
-            tabBarIcon: ({ color }) => <Icon name="volleyball" color={color as string} />,
+            tabBarIcon: ({ color, focused }) => <TabIcon focused={focused} name="volleyball" color={color as string} />,
           }}
         />
       </Tabs>
       {termsPrompt ? <CoachTermsSheet onClose={closeTerms} /> : null}
     </>
+  );
+}
+
+/** 2.5.0 F70d: a 3 px indicator above the active tab's icon (shape, not only colour). Flag off: the icon alone. */
+function TabIcon({ name, color, focused }: { name: Parameters<typeof Icon>[0]['name']; color: string; focused: boolean }) {
+  if (!colors.redesign) return <Icon name={name} color={color} />;
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <View style={{ position: 'absolute', top: -8, width: 28, height: 3, borderRadius: 2, backgroundColor: focused ? colors.ink : 'transparent' }} />
+      <Icon name={name} color={color} />
+    </View>
   );
 }

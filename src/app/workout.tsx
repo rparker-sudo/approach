@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CheckIn, RestRing, Ticker } from '../components/fx';
 import { Body, BRAND, Button, Card, Chip, ChipRow, colors, display, Icon, Label, Note, Pill, Row, Text, TextInput } from '../components/ui';
 import { dateKey, today } from '../lib/calendar';
 import { buzz } from '../lib/haptics';
@@ -512,8 +513,8 @@ export default function Workout() {
         <Stack.Screen options={{ title: 'Workout saved', headerLeft: () => null, gestureEnabled: true }} />
         <Text style={[display(24), { textAlign: 'center', marginTop: 16 }]}>Done</Text>
         <Row style={{ gap: 12 }}>
-          <Stat label="Sets" value={`${summary.sets}/${summary.total}`} />
-          <Stat label="Minutes" value={String(summary.minutes)} />
+          <Stat label="Sets" n={summary.sets} suffix={`/${summary.total}`} />
+          <Stat label="Minutes" n={summary.minutes} />
         </Row>
         {summary.prs.length ? (
           <View style={{ backgroundColor: colors.achievement, borderRadius: BRAND.radius.md, padding: 14, gap: 4 }}>
@@ -732,14 +733,25 @@ export default function Workout() {
             backgroundColor: restDone ? colors.primaryBg : colors.raised,
             borderTopWidth: 1,
             borderTopColor: colors.line,
+            ...(colors.shadowSheet ? ({ boxShadow: colors.shadowSheet } as object) : null),
           }}
         >
           {rest ? (
             <Row style={{ justifyContent: 'space-between' }}>
-              <View>
-                <Text style={{ fontSize: 12, color: colors.muted }}>Rest</Text>
-                <Text style={{ fontSize: 32, fontWeight: '600' }}>{clock(left)}</Text>
-              </View>
+              {colors.redesign ? (
+                // 2.5.0 F73 rest A: RestRing (E6) with the clock inside; digits swap instantly; frozen while paused.
+                <View accessible accessibilityLabel={`Rest, ${clock(left > 10 ? rest.total : 10)} left`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <RestRing fraction={rest.total ? left / rest.total : 0}>
+                    <Text style={{ fontSize: 18, fontWeight: '600' }}>{clock(left)}</Text>
+                  </RestRing>
+                  <Text style={{ fontSize: 12, color: colors.muted }}>Rest</Text>
+                </View>
+              ) : (
+                <View>
+                  <Text style={{ fontSize: 12, color: colors.muted }}>Rest</Text>
+                  <Text style={{ fontSize: 32, fontWeight: '600' }}>{clock(left)}</Text>
+                </View>
+              )}
               <Row style={{ gap: 6 }}>
                 <Button large kind="ghost" title="−15s" onPress={() => setRest((r) => (r ? adjustRest(r, -15) : r))} />
                 <Button large kind="ghost" title="+15s" onPress={() => setRest((r) => (r ? adjustRest(r, 15) : r))} />
@@ -757,10 +769,11 @@ export default function Workout() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** 2.5.0 F73: Done-screen stats tick up once (E3). */
+function Stat({ label, n, suffix = '' }: { label: string; n: number; suffix?: string }) {
   return (
     <Card style={{ flex: 1, gap: 2 }}>
-      <Text style={{ fontSize: 32, fontWeight: '600' }}>{value}</Text>
+      <Ticker value={n} render={(v) => <Text style={{ fontSize: 32, fontWeight: '600' }}>{`${v}${suffix}`}</Text>} />
       <Text style={{ fontSize: 13, color: colors.muted }}>{label}</Text>
     </Card>
   );
@@ -864,9 +877,13 @@ function ExerciseCard({
                   aria-checked={on}
                   accessibilityLabel={`Ramp-up ${r.label} done`}
                   onPress={() => toggleRamp(ei, k)}
-                  style={{ width: big ? 72 : 56, height: 56, borderRadius: BRAND.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.achievement : 'transparent', borderWidth: on ? 0 : 2, borderColor: colors.line }}
+                  style={{ width: big ? 72 : 56, height: 56, borderRadius: BRAND.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.achievement : 'transparent', borderWidth: on ? 0 : 2, borderColor: colors.controlLine }}
                 >
-                  {on ? <Icon name="checkmark" size={18} color={colors.bg} /> : big ? <Text style={{ fontWeight: '600' }}>Done</Text> : null}
+                  {on ? (
+                    <CheckIn done>
+                      <Icon name="checkmark" size={18} color={colors.bg} />
+                    </CheckIn>
+                  ) : big ? <Text style={{ fontWeight: '600' }}>Done</Text> : null}
                 </Pressable>
               </Row>
             );
@@ -901,7 +918,7 @@ function ExerciseCard({
             accessibilityRole="checkbox"
             accessibilityState={{ checked: s.done }}
             aria-checked={s.done}
-            accessibilityLabel={`Set ${si + 1} done`}
+            accessibilityLabel={colors.redesign ? `Set ${si + 1}, ${s.done ? 'done' : 'not done'}` : `Set ${si + 1} done`}
             onPress={() => toggleDone(ei, si)}
             style={{
               // F-7: logging a set is an in-workout primary action (≥ 56 pt).
@@ -912,10 +929,16 @@ function ExerciseCard({
               justifyContent: 'center',
               backgroundColor: s.done ? colors.achievement : 'transparent',
               borderWidth: s.done ? 0 : 2,
-              borderColor: colors.line,
+              borderColor: colors.controlLine,
             }}
           >
-            {s.done ? <Icon name="checkmark" size={18} color={colors.bg} /> : big ? <Text style={{ fontWeight: '600' }}>Done</Text> : null}
+            {s.done ? (
+              <CheckIn done>
+                <Icon name="checkmark" size={18} color={colors.bg} />
+              </CheckIn>
+            ) : big ? (
+              <Text style={{ fontWeight: '600' }}>Done</Text>
+            ) : null}
           </Pressable>
         </Row>
       ))}

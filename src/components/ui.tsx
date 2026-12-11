@@ -21,6 +21,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { BRAND, colors, display, fonts } from '../lib/theme';
+import { PressFx } from './fx';
 
 export { colors, fonts, display, BRAND };
 
@@ -191,6 +192,9 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
           gap: 12,
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: colors.line,
+          // 2.5.0 E2: light shadowSm; dark hairline plus a 1 px top highlight.
+          ...(colors.shadowSm ? ({ boxShadow: colors.shadowSm } as object) : null),
+          ...(colors.topHighlight ? { borderTopWidth: 1, borderTopColor: colors.topHighlight } : null),
         },
         style,
       ]}
@@ -247,7 +251,34 @@ export function Button({
 }) {
   const bg = kind === 'primary' ? colors.primaryBg : kind === 'secondary' ? colors.raised : 'transparent';
   const fg = kind === 'primary' ? colors.primaryText : kind === 'danger' ? colors.errorText : colors.ink;
-  const border = kind === 'primary' ? colors.primaryBg : kind === 'danger' ? colors.error : colors.line;
+  // 2.5.0 D1 (everyone): secondary and ghost outlines use borderControl (3:1).
+  const border = kind === 'primary' ? colors.primaryBg : kind === 'danger' ? colors.error : colors.controlLine;
+  const base: ViewStyle = {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: large ? 56 : 44,
+    minWidth: large ? 56 : 44,
+    paddingVertical: small ? 8 : 14,
+    paddingHorizontal: small ? 12 : 18,
+    borderRadius: BRAND.radius.md,
+    backgroundColor: bg,
+    borderWidth: 1,
+    borderColor: border,
+  };
+  const label = (
+    <>
+      {icon ? <Icon name={icon} size={small ? 16 : 18} color={fg} /> : null}
+      <Text style={{ fontSize: small ? 13 : 16, fontWeight: '600', color: fg }}>{title}</Text>
+    </>
+  );
+  if (colors.redesign)
+    return (
+      <PressFx accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled: !!disabled }} onPress={onPress} disabled={disabled} style={[base, { opacity: disabled ? 0.4 : 1 }]}>
+        {label}
+      </PressFx>
+    );
   return (
     <Pressable
       accessibilityRole="button"
@@ -279,8 +310,9 @@ export function Button({
 }
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const Press = colors.redesign ? PressFx : Pressable;
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityState={{ selected }}
       aria-selected={selected}
@@ -292,12 +324,12 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
         paddingVertical: 8,
         borderRadius: BRAND.radius.pill,
         borderWidth: 1,
-        borderColor: selected ? colors.primaryBg : colors.line,
+        borderColor: selected ? colors.primaryBg : colors.controlLine,
         backgroundColor: selected ? colors.primaryBg : colors.card,
       }}
     >
       <Text style={{ fontSize: 13, fontWeight: '500', color: selected ? colors.primaryText : colors.ink }}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -324,6 +356,11 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
           thumbColor={value ? colors.bg : colors.muted}
           {...({ activeThumbColor: colors.bg, tabIndex: -1 } as object)}
         />
+        {colors.redesign && value ? (
+          <View pointerEvents="none" style={{ position: 'absolute', right: 6, top: 0, bottom: 0, justifyContent: 'center' }}>
+            <Icon name="checkmark" size={12} color={colors.ink} />
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -390,8 +427,9 @@ export function OptionCard({
   /** Shown under the card (e.g. why it's disabled). */
   caption?: string;
 }) {
+  const Press = colors.redesign ? PressFx : Pressable;
   const card = (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       aria-selected={selected}
@@ -406,8 +444,10 @@ export function OptionCard({
         padding: 16,
         borderRadius: BRAND.radius.md,
         borderWidth: selected ? 2 : 1,
-        borderColor: selected ? colors.ink : colors.line,
+        borderColor: selected ? colors.ink : colors.controlLine,
         backgroundColor: selected ? colors.raised : colors.card,
+        // F70d: 72 pt in the redesign.
+        ...(colors.redesign ? { minHeight: 72 } : null),
       }}
     >
       {icon ? <Icon name={icon} size={26} color={selected ? colors.ink : colors.muted} /> : null}
@@ -415,8 +455,15 @@ export function OptionCard({
         <Text style={{ fontSize: 16, fontWeight: '600' }}>{title}</Text>
         {subtitle ? <Text style={{ fontSize: 13, color: colors.muted, marginTop: 2 }}>{subtitle}</Text> : null}
       </View>
-      {selected ? <Icon name="checkmark.circle" size={22} color={colors.ink} /> : null}
-    </Pressable>
+      {colors.redesign ? (
+        // F78: a filled radio when selected (shape, not only tone).
+        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: selected ? colors.ink : colors.controlLine, alignItems: 'center', justifyContent: 'center' }}>
+          {selected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.ink }} /> : null}
+        </View>
+      ) : selected ? (
+        <Icon name="checkmark.circle" size={22} color={colors.ink} />
+      ) : null}
+    </Press>
   );
   if (!caption) return card;
   return (
@@ -554,7 +601,7 @@ export function Stepper({ value, onChange, min = 0, max = 99, names = ['Decrease
     borderRadius: BRAND.radius.sm,
     backgroundColor: colors.raised,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.controlLine,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };
@@ -614,7 +661,7 @@ export function Note({ children }: { children: ReactNode }) {
 function inputStyle(): TextStyle {
   return {
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.controlLine,
     borderRadius: BRAND.radius.sm,
     paddingHorizontal: 12,
     paddingVertical: 11,
@@ -623,4 +670,44 @@ function inputStyle(): TextStyle {
     color: colors.ink,
     backgroundColor: colors.card,
   };
+}
+
+/** F70d SearchField: 44 pt, icon, label as placeholder and screen-reader name, Clear, Escape clears. */
+export function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.controlLine }}>
+      <Icon name="magnifyingglass" size={16} color={colors.muted} />
+      <TextInput
+        accessibilityLabel={label}
+        placeholder={label}
+        placeholderTextColor={colors.faint}
+        value={value}
+        onChangeText={onChange}
+        onKeyPress={(e) => e.nativeEvent.key === 'Escape' && onChange('')}
+        style={{ flex: 1, minHeight: 44, color: colors.ink, fontSize: 15, borderWidth: 0, paddingHorizontal: 0, backgroundColor: 'transparent' }}
+      />
+      {value ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => onChange('')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="xmark" size={16} color={colors.ink} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * 2.5.0 F72: a place label with an icon instead of an emoji, same words ("Home", "Light home", "Weight room").
+ * With uiRedesign250 off it keeps the 2.4.4 emoji text.
+ */
+export function PlaceLabel({ place }: { place: 'home' | 'light' | 'gym' }) {
+  const words = place === 'light' ? 'Light home' : place === 'home' ? 'Home' : 'Weight room';
+  if (!colors.redesign) return <Text style={{ fontSize: 13, fontWeight: '600' }}>{`${place === 'gym' ? '🏋' : '🏠'} ${words}`}</Text>;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon name={place === 'gym' ? 'dumbbell' : 'house'} size={14} color={colors.ink} />
+      </View>
+      <Text style={{ fontSize: 13, fontWeight: '600' }}>{words}</Text>
+    </View>
+  );
 }

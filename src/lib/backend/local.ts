@@ -308,17 +308,22 @@ function checkDay(day: string) {
  * 2.5.0, as rack_counts(): the day's first rack call. If the day has no racks, the last day's names and sizes carry
  * over, empty; past days (and racks saved before 2.5.0) go with their members.
  */
-function rollRacks(db: DB, teamId: string, day: string) {
+/** Returns whether anything changed, so readers save (and wake board listeners) only then; saving on every read looped the board. */
+function rollRacks(db: DB, teamId: string, day: string): boolean {
   const all = db.racks ?? [];
+  const before = all.length;
+  let added = 0;
   if (!all.some((r) => r.teamId === teamId && r.day === day)) {
     const past = all.filter((r) => r.teamId === teamId && (!r.day || r.day < day));
     const last = past.map((r) => r.day ?? '').sort().pop();
     if (last !== undefined) {
       const src = past.filter((r) => (r.day ?? '') === last);
       all.push(...src.map((r) => ({ id: uid(), teamId, name: r.name, sortOrder: r.sortOrder, maxSize: r.maxSize ?? null, day, userIds: [] })));
+      added = src.length;
     }
   }
   db.racks = all.filter((r) => !(r.teamId === teamId && (!r.day || r.day < day)));
+  return added > 0 || db.racks.length !== before + added;
 }
 
 /** 2.5.0 Rack size: the rack's own, else 3 on a load-test day, else the team default, else 4. */
@@ -907,8 +912,7 @@ export const localBackend: Backend = {
     const db = await load();
     const viewer = db.sessionUserId;
     checkDay(day);
-    rollRacks(db, teamId, day);
-    await save(db);
+    if (rollRacks(db, teamId, day)) await save(db);
     const racks = (db.racks ?? []).filter((r) => r.teamId === teamId && r.day === day).sort((a, b) => a.sortOrder - b.sortOrder);
     const strip = ({ teamId: _t, day: _d, ...r }: Rack & { teamId: string; day?: string }) => ({ ...r, maxSize: r.maxSize ?? null });
     if (isCoach(db, teamId, viewer)) return racks.map(strip);
@@ -941,8 +945,7 @@ export const localBackend: Backend = {
     const { db, user } = await me();
     if (!isCoach(db, teamId, user.id) && !db.members.some((m) => m.teamId === teamId && m.userId === user.id)) throw new BackendError('Not on this team.');
     checkDay(day);
-    rollRacks(db, teamId, day);
-    await save(db);
+    if (rollRacks(db, teamId, day)) await save(db);
     return (db.racks ?? [])
       .filter((r) => r.teamId === teamId && r.day === day)
       .sort((a, b) => a.sortOrder - b.sortOrder)

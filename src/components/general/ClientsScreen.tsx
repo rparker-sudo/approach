@@ -16,7 +16,9 @@ import TodayTools from '../TodayTools';
 import { BoardColor } from '../TeamSettingsCard';
 import WarmupSettings from '../WarmupSettings';
 import Sheet from '../Sheet';
-import { Body, Button, Card, Checkbox, Chip, ChipRow, colors, display, Field, H2, Icon, Label, Note, Pill, Row, StatusChip, Text, Toggle } from '../ui';
+import { Body, Button, Card, Checkbox, Chip, ChipRow, colors, display, Field, H2, Icon, Label, Note, Pill, Row, SearchField, StatusChip, Text, Toggle } from '../ui';
+import { FLAGS } from '../../lib/flags';
+import { Skeleton } from '../fx';
 import { GateBanner } from './TrainerTerms';
 import NewProgramSheet from './NewProgramSheet';
 
@@ -51,7 +53,10 @@ export default function ClientsScreen({ team }: { team: Team }) {
   const groups = t.groups[team.id] ?? [];
   const logs = t.logs[team.id] ?? [];
   const today = t.readiness[team.id] ?? [];
-  const rows = sortRows(roster.map((m) => clientRow(team, m, data.programs, logs, today)), sort);
+  const [query, setQuery] = useState('');
+  const allRows = sortRows(roster.map((m) => clientRow(team, m, data.programs, logs, today)), sort);
+  const q = query.trim().toLowerCase();
+  const rows = q ? allRows.filter((r) => r.member.name.toLowerCase().includes(q)) : allRows;
   const programs = data.programs.filter((p) => p.teamId === team.id);
   const drafts = programs.filter((p) => isDraftKey(p.groupKey));
   const posted = programs.filter((p) => !isDraftKey(p.groupKey));
@@ -123,6 +128,7 @@ export default function ClientsScreen({ team }: { team: Team }) {
               <Button small kind="secondary" title="Invite clients" disabled={!open} onPress={() => router.push({ pathname: '/invite', params: { teamId: team.id } })} />
             </View>
           </Row>
+          {roster.length && FLAGS.uiRedesign250 ? <SearchField label="Find a client" value={query} onChange={setQuery} /> : null}
           {roster.length ? (
             <ChipRow>
               <Text style={{ fontSize: 13, color: colors.muted, alignSelf: 'center' }}>Sort</Text>
@@ -133,14 +139,19 @@ export default function ClientsScreen({ team }: { team: Team }) {
           ) : null}
           {t.syncing && !t.members[team.id] ? (
             <Card>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <View key={i} style={{ height: 48, borderRadius: 8, backgroundColor: colors.raised }} />
-              ))}
+              {[0, 1, 2, 3, 4].map((i) =>
+                FLAGS.uiRedesign250 ? <Skeleton key={i} height={48} /> : <View key={i} style={{ height: 48, borderRadius: 8, backgroundColor: colors.raised }} />,
+              )}
             </Card>
           ) : roster.length === 0 ? (
             <Card>
               <Body muted>{open ? 'No clients yet. Share your code to invite them.' : GATE.codeDimmed}</Body>
               {open ? <Button title="Invite clients" onPress={() => router.push({ pathname: '/invite', params: { teamId: team.id } })} /> : null}
+            </Card>
+          ) : q && !rows.length ? (
+            <Card>
+              <Body muted>{`No client matches "${query.trim()}".`}</Body>
+              <Button small kind="ghost" title="Clear search" onPress={() => setQuery('')} />
             </Card>
           ) : (
             <Card style={{ gap: 0, paddingVertical: 4 }}>

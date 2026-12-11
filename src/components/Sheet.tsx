@@ -8,7 +8,7 @@ export default function Sheet({ title, onClose, children }: { title: string; onC
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} onPress={onClose} accessibilityLabel="Close" />
+      <Pressable style={{ flex: 1, backgroundColor: colors.scrim }} onPress={onClose} accessibilityLabel="Close" />
       <View
         style={{
           backgroundColor: colors.card,
@@ -17,6 +17,8 @@ export default function Sheet({ title, onClose, children }: { title: string; onC
           borderWidth: 1,
           borderColor: colors.line,
           maxHeight: '85%',
+          // 2.5.0 E2: sheets get shadowSheet in light (none in dark).
+          ...(colors.shadowSheet ? ({ boxShadow: colors.shadowSheet } as object) : null),
           width: '100%',
           maxWidth: 640,
           alignSelf: 'center',

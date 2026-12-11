@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
-import { Body, Button, Card, Chip, ChipRow, colors, Field, H2, Icon, Label, Note, Row, Screen, Stepper, Text } from '../components/ui';
+import { Platform, Pressable, View } from 'react-native';
+import { Body, Button, Card, Chip, ChipRow, colors, Field, H2, Label, Note, Row, Screen, SearchField, Stepper, Text } from '../components/ui';
 import { LEVEL_NAME } from '../lib/athlete';
 import { backend, Member } from '../lib/backend';
 import { showAlert } from '../lib/dialog';
@@ -276,23 +276,7 @@ export default function RacksScreen() {
                 <Button small kind="ghost" title="Shuffle everyone" disabled={!online} onPress={shuffle} />
                 <Button small title="Fill racks" disabled={!online || !unassigned.length} onPress={fill} />
               </Row>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.controlLine }}>
-                <Icon name="magnifyingglass" size={16} color={colors.muted} />
-                <TextInput
-                  accessibilityLabel="Find an athlete"
-                  placeholder="Find an athlete"
-                  placeholderTextColor={colors.faint}
-                  value={query}
-                  onChangeText={setQuery}
-                  onKeyPress={(e) => e.nativeEvent.key === 'Escape' && setQuery('')}
-                  style={{ flex: 1, minHeight: 44, color: colors.ink, fontSize: 15 }}
-                />
-                {query ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name="xmark" size={16} color={colors.ink} />
-                  </Pressable>
-                ) : null}
-              </View>
+              <SearchField label="Find an athlete" value={query} onChange={setQuery} />
               <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                 <Row style={{ gap: 8 }}>
                   <Label>Rack size</Label>

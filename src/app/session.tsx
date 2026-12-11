@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { Body, Button, Card, colors, Field, H2, Label, Pill, Row, Screen, Stepper, Text, TextInput, Toggle, display, Icon } from '../components/ui';
+import { Body, Button, Card, colors, display, Field, H2, Icon, Label, Pill, PlaceLabel, Row, Screen, Stepper, Text, TextInput, Toggle } from '../components/ui';
 import WarmupRow from '../components/WarmupEditor';
 import { CoachingNote, prescriptionText, SessionSummary } from '../components/Coaching';
 import { cooldownMinutes, cooldownTypeOf, isGeneratedLine, noteLines, rotationHeader, standardHeader } from '../lib/coaching';
@@ -242,7 +242,7 @@ export default function SessionScreen() {
 
       <Field label="Session name" value={session.name} onChangeText={(t) => update({ ...session, name: t })} />
       <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Text style={{ fontSize: 13, fontWeight: '600' }}>{session.light ? '🏠 Light home' : home ? '🏠 Home' : '🏋 Weight room'}</Text>
+        <PlaceLabel place={session.light ? 'light' : home ? 'home' : 'gym'} />
         <Text style={{ fontSize: 13, color: colors.muted }}>{session.focus}</Text>
       </Row>
       {home ? (

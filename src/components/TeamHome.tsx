@@ -9,7 +9,8 @@ import { formatDate } from '../lib/util';
 import ScreenHeader from './ScreenHeader';
 import CreateTeamFlow from './general/CreateTeamFlow';
 import { gateState, isGeneral } from '../lib/general';
-import { Body, Button, Card, colors, Field, H2, Icon, NetTape, Note, Pill, Row, Text } from './ui';
+import { Ticker } from './fx';
+import { Body, Button, Card, colors, Field, fonts, H2, Icon, NetTape, Note, Pill, Row, Text } from './ui';
 import { useTeamProgramFor } from './EffortBoard';
 import { FLAGS } from '../lib/flags';
 import { todaySession } from '../lib/todayWorkout';
@@ -131,11 +132,21 @@ export default function TeamHome() {
                         {roster.length} {roster.length === 1 ? 'athlete' : 'athletes'} · Code {t.joinCode}
                       </Text>
                     </View>
+                    {colors.redesign && roster.length ? (
+                      // 2.5.0 F75 (coach only): ScoreNumber with ticker; a check at 100% replaces the achievement pill.
+                      <View accessible accessibilityLabel={`${trained}/${roster.length} trained this week`} style={{ alignItems: 'flex-end' }}>
+                        <Row style={{ gap: 4 }}>
+                          {trained === roster.length ? <Icon name="checkmark" size={16} color={colors.ink} /> : null}
+                          <Ticker value={trained} render={(n) => <Text style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 36 }}>{`${n}/${roster.length}`}</Text>} />
+                        </Row>
+                        <Text style={{ fontSize: 12, color: colors.muted }}>trained this week</Text>
+                      </View>
+                    ) : null}
                     <Icon name="chevron.right" size={14} color={colors.faint} />
                   </Row>
                   <Row style={{ gap: 6, flexWrap: 'wrap' }}>
                     <Pill text={status} bg={status === 'Changes not posted' ? colors.day.game : undefined} />
-                    {roster.length ? (
+                    {roster.length && !colors.redesign ? (
                       <Pill
                         text={`${trained}/${roster.length} trained this week`}
                         achievement={trained > 0 && trained === roster.length}

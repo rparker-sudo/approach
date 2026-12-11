@@ -45,6 +45,8 @@ export default function Fuel() {
 
       <Card>
         <H2>{fuel.title}</H2>
+        {/* 2.5.0 F-C (Legal ruling, Ryan, Dec 10): general food timing only, never amounts, goals or body weight. */}
+        {colors.redesign ? <Body>Carbs before, protein after.</Body> : null}
         <Body muted>{fuel.summary}</Body>
       </Card>
 

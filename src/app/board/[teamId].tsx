@@ -699,6 +699,15 @@ function BoardTile({
     line3 = l?.setIndex && l.setCount ? `Set ${l.setIndex} of ${l.setCount}${l.lastReps ? ` · last set ${l.lastReps} reps` : ''}` : null;
   }
   const pct = l && l.setsTotal ? Math.min(1, l.setsDone / l.setsTotal) : 0;
+  // 2.5.0 F77 (B): scoreboard numeral, flat and static (numbers swap instantly). Sets while lifting or done, the rest clock while resting.
+  const score =
+    FLAGS.uiRedesign250 && !test
+      ? tile.state === 'resting'
+        ? clock(rest)
+        : (tile.state === 'lifting' || done) && l?.setsTotal
+          ? `${l.setsDone}/${l.setsTotal}`
+          : null
+      : null;
   if (compact) {
     const fs = Math.max(11, Math.min(26, h * 0.42, w / 7));
     const short = tile.state === 'resting' ? clock(rest) : tile.state === 'done' ? 'Done' : tile.state === 'lifting' ? (l?.setsTotal ? `${l.setsDone}/${l.setsTotal}` : 'Lifting') : tile.state === 'warming_up' ? 'Warm-up' : '–';
@@ -754,6 +763,11 @@ function BoardTile({
             <View style={{ borderWidth: 2, borderColor: accent, borderRadius: 8, paddingHorizontal: 6 }}>
               <Text style={{ color: P.ink, fontWeight: '700', fontSize: s(16) }}>PR</Text>
             </View>
+          ) : null}
+          {score ? (
+            <Text numberOfLines={1} style={{ marginLeft: 'auto', color: P.ink, fontSize: s(56), lineHeight: s(56) * 1.05, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+              {score}
+            </Text>
           ) : null}
         </View>
         <Text numberOfLines={1} style={{ color: P.muted, fontSize: s(18) }}>{groupName(tile.member.groupId)}</Text>

@@ -5,7 +5,7 @@ import AboveTheNet from '../../components/AboveTheNet';
 import { MyEffortSummary, useEffort, useTeamProgramFor } from '../../components/EffortBoard';
 import { router } from 'expo-router';
 import { canBoard, Team } from '../../lib/backend';
-import { dateKey } from '../../lib/calendar';
+import { addDays, dateKey, today } from '../../lib/calendar';
 import { badges, lastBlockComplete } from '../../lib/effort';
 import { useTeams } from '../../lib/team';
 import ScreenHeader from '../../components/ScreenHeader';
@@ -194,7 +194,20 @@ function LiftRow({ name, points }: { name: string; points: LiftPoint[] }) {
           </Text>
         ) : null}
       </Row>
-      {points.length > 1 ? <Bars values={points.slice(-10).map((p) => p.e1rm)} /> : null}
+      {colors.redesign ? <SixWeeks points={points} /> : points.length > 1 ? <Bars values={points.slice(-10).map((p) => p.e1rm)} /> : null}
+    </View>
+  );
+}
+
+/** 2.5.0 F74: the chart covers the last 6 weeks so its label is true; its label is also the screen-reader summary. */
+function SixWeeks({ points }: { points: LiftPoint[] }) {
+  const from = dateKey(addDays(today(), -42));
+  const recent = points.filter((p) => p.date >= from);
+  if (recent.length < 2) return null;
+  return (
+    <View accessible accessibilityLabel="Estimated strength, last 6 weeks">
+      <Bars values={recent.map((p) => p.e1rm)} />
+      <Text style={{ fontSize: 12, color: colors.muted, marginTop: 4 }}>Estimated strength, last 6 weeks</Text>
     </View>
   );
 }

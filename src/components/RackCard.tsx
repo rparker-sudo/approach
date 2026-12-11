@@ -21,6 +21,9 @@ export default function RackCard({ teamId, canPick = false }: { teamId: string; 
   const { syncing, teams } = useTeams();
   const [rack, setRack] = useState<MyRack | null>(null);
   const general = teams.find((x) => x.id === teamId)?.kind === 'general';
+  const team = teams.find((x) => x.id === teamId);
+  // Settled Dec 10: no consent recorded (participation off) = no pick card; the coach places them.
+  const consented = team?.myPerms?.participation !== false;
   const pickOn = FLAGS.rackPick && canPick && !general;
   const day = dateKey(today());
   const [counts, setCounts] = useState<RackCount[] | null>(null);
@@ -88,7 +91,14 @@ export default function RackCard({ teamId, canPick = false }: { teamId: string; 
   }
 
   // F67: today's racks exist, so the athlete picks (or changes) one.
-  if (pickOn && counts && counts.length && (!rack || changing) && !closed) {
+  if (pickOn && counts && counts.length && !rack && !consented) {
+    return (
+      <Card>
+        <Text style={{ fontSize: 14 }}>You&apos;re not on a rack yet. Your coach will place you.</Text>
+      </Card>
+    );
+  }
+  if (pickOn && counts && counts.length && (!rack || changing) && !closed && consented) {
     const allFull = counts.every((c) => !c.mine && c.members >= c.rackSize);
     return (
       <Card>

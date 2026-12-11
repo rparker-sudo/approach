@@ -78,6 +78,27 @@ ok(/picks \? null : \(/.test(read('src/app/start/[teamId].tsx')), 'C: the Start 
 const mig = read('supabase/migrations/018_racks_daily_pause.sql');
 ok(/pg_advisory_xact_lock/.test(mig) && /for update/.test(mig), 'C: picks are checked under a lock on the server');
 
+// ---- Part D: redesign ----
+const pkg = JSON.parse(read('package.json'));
+const before = JSON.parse(read('scripts/checks/helpers/deps-2.4.4.json'));
+const added = Object.keys(pkg.dependencies).filter((d) => !(d in before));
+ok(added.sort().join() === 'react-native-reanimated,react-native-worklets', `D: only Reanimated and Worklets added (${added.join(', ')})`);
+ok(/^\d/.test(pkg.dependencies['react-native-reanimated']) && /^\d/.test(pkg.dependencies['react-native-worklets']), 'D: both pinned exactly');
+ok(!/shadcn|magicui|magic-ui|framer-motion|"motion"|tailwind|nativewind/i.test(read('package.json')), 'D: no shadcn, Magic UI, Motion or Tailwind');
+const boardSrc = read('src/app/board/[teamId].tsx');
+ok(!/components\/fx|reanimated|<Ticker|boxShadow|shadowSm/.test(boardSrc), 'D: the board has no effect, motion or shadow');
+ok(!/SessionSummary|CoachingNote/.test(boardSrc), 'D: SessionSummary and CoachingNote stay off the board');
+ok(!/reanimated/.test(read('src/components/fx.web.tsx')), 'D: web falls back to CSS (no Reanimated in the web build)');
+ok(/if \(!on\) return <Pressable/.test(read('src/components/fx.tsx')) && /if \(!on\) return <>/.test(read('src/components/fx.tsx')), 'D: flag off mounts no animated component');
+ok(!/[🏠🏋]/u.test(read('src/app/(tabs)/index.tsx') + read('src/app/session.tsx')), 'D: no emoji labels on Today or the session screen (PlaceLabel keeps them only with the flag off)');
+const ui = read('src/components/ui.tsx');
+ok(/Find a client/.test(read('src/components/general/ClientsScreen.tsx')) && /No client matches/.test(read('src/components/general/ClientsScreen.tsx')), 'D: trainer list says Find a client / No client matches');
+ok(/Carbs before, protein after\./.test(read('src/app/(tabs)/fuel.tsx')), 'D: Fuel lead line');
+ok(/Estimated strength, last 6 weeks/.test(read('src/app/(tabs)/progress.tsx')) && !/rising/i.test(read('src/app/(tabs)/progress.tsx')), 'D: chart label, no "rising"');
+ok(/controlLine/.test(ui), 'D: controls use borderControl');
+const tok = JSON.parse(read('src/lib/brand-tokens.json'));
+ok(JSON.stringify(tok).includes('#8A8F97') && JSON.stringify(tok).includes('#FF6B6B') && JSON.stringify(tok).includes('#7A7F87'), 'D: contrast fixes in tokens (outside the flag)');
+
 if (f) {
   console.log(`${f} FAIL`);
   process.exit(1);

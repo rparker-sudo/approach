@@ -43,6 +43,14 @@
       "chartLine": "#0B0B0C",
       "chartGrid": "#C9CDD2"
     },
+    "redesign250": {
+      "_note": "2.5.0 D1 (uiRedesign250): light page Mist with Chalk cards and soft shadows; removed with the old values in 2.5.1.",
+      "light": { "background": "#F1F2F4", "surface": "#FFFFFF", "surfaceRaised": "#FFFFFF" },
+      "shadowSm": { "light": "0 1px 2px rgba(11,11,12,0.08), 0 1px 1px rgba(11,11,12,0.04)" },
+      "shadowSheet": { "light": "0 -6px 24px rgba(11,11,12,0.12)" },
+      "scrim": { "dark": "rgba(0,0,0,0.5)", "light": "rgba(11,11,12,0.4)" },
+      "topHighlight": { "dark": "rgba(255,255,255,0.06)" }
+    },
     "status": {
       "_note": "Monochrome brand. Use these only for genuine errors/warnings, never decoration.",
       "error": "#E5484D",

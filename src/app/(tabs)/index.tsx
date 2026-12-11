@@ -15,22 +15,8 @@ import VersionLine, { DroppedLine, NotesLines } from '../../components/VersionLi
 import TeamHome from '../../components/TeamHome';
 import ClientToday from '../../components/general/ClientToday';
 import { useGeneralView } from '../../lib/useGeneral';
-import {
-  Banner,
-  Body,
-  Button,
-  Card,
-  colors,
-  H2,
-  Icon,
-  Label,
-  NetTape,
-  Note,
-  Pill,
-  Row,
-  Screen,
-  Text,
-} from '../../components/ui';
+import { Beam, StaggerIn, Ticker } from '../../components/fx';
+import { Banner, Body, Button, Card, colors, H2, Icon, Label, NetTape, Note, Pill, PlaceLabel, Row, Screen, Text } from '../../components/ui';
 import { capExperience, resolveFor } from '../../lib/athlete';
 import { addDays, breakOn, dateKey, dayTypeOn, eventsOn, formatKey, isHeavyLegs, mondayOf, today, weekPlan } from '../../lib/calendar';
 import { getExercise } from '../../lib/exercises';
@@ -188,6 +174,9 @@ function Today() {
         <HomeEquipmentSheet onClose={() => setHomeSheet(false)} />
       ) : null}
 
+      {/* 2.5.0 E5: the Start card's one-shot beam, first appearance each day, only when there is a workout to start. */}
+      <StaggerIn tab="today" index={0}>
+      <Beam day={dateKey(today())} play={!!session && !onBreak && !loggingLocked}>
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <Label>Today</Label>
@@ -221,7 +210,7 @@ function Today() {
           <>
             {session.location === 'home' ? (
               <>
-                <Text style={{ fontSize: 13, fontWeight: '600' }}>{session.light ? '🏠 Light home' : '🏠 Home'}</Text>
+                <PlaceLabel place={session.light ? 'light' : 'home'} />
                 <H2>{session.light ? `Light home day · ${lengthLine(todaySession!).text}` : `Home workout · ${lengthLine(todaySession!).text}`}</H2>
                 <Body muted>{session.light ? 'Easy movement. No weights today.' : session.name}</Body>
                 {!data.homeEquipmentAsked ? (
@@ -296,9 +285,12 @@ function Today() {
         {advice ? <Note>{advice}</Note> : null}
         {!onBreak ? <Button kind="ghost" small title="Extra recovery" onPress={() => router.push('/recovery')} /> : null}
       </Card>
+      </Beam>
+      </StaggerIn>
 
       <NetTape />
 
+      <StaggerIn tab="today" index={1}>
       <Pressable onPress={() => router.navigate('/fuel')}>
         <Card>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -310,6 +302,7 @@ function Today() {
           {topCard ? <Text style={{ fontSize: 15, fontWeight: '600' }}>{`Tip: ${topCard.title}`}</Text> : null}
         </Card>
       </Pressable>
+      </StaggerIn>
 
       <Card>
         <Label>This week</Label>
@@ -341,7 +334,7 @@ function Today() {
           })}
         </Row>
         <Text style={{ fontSize: 13, color: colors.muted }}>
-          {doneThisWeek.length} of {planned} lifts done this week
+          <Ticker value={doneThisWeek.length} render={(n) => n} /> of {planned} lifts done this week
         </Text>
       </Card>
     </Screen>
